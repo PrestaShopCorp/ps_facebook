@@ -31,18 +31,11 @@
           :on-catalog-page="false"
           class="m-3"
         />
-        <b-alert
-          v-if="psAccountShopInConflict"
-          variant="danger"
+        <alert-catalog-conflict
+          v-if="catalogConflictShopNames"
+          :shop-names="catalogConflictShopNames"
           class="m-3"
-          show
-        >
-          <p class="mb-0">
-            {{ $t('configuration.messages.catalogInConflictError', {
-              shopName: shopsSharingCatalog.join(', '),
-            }) }}
-          </p>
-        </b-alert>
+        />
         <b-alert
           v-else-if="shopsSharingPixel.length"
           variant="warning"
@@ -208,6 +201,7 @@ import TwoPanelCols from '@/components/configuration/two-panel-cols.vue';
 import KeyFeatures from '@/components/configuration/key-features.vue';
 import ModalConfigurationCompleted from '@/components/configuration/modal-configuration-completed.vue';
 import BannerCatalogSharing from '@/components/catalog/summary/banner-catalog-sharing.vue';
+import AlertCatalogConflict from '@/components/catalog/summary/alert-catalog-conflict.vue';
 import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesApp from '@/store/modules/app/getters-types';
@@ -248,6 +242,7 @@ const generateOpenPopup: () => () => Window|null = window.psFacebookGenerateOpen
 export default defineComponent({
   name: 'ConfigurationTab',
   components: {
+    AlertCatalogConflict,
     BannerCatalogSharing,
     CardSurvey,
     FacebookNotConnected,
@@ -403,6 +398,17 @@ export default defineComponent({
         }
         throw error;
       }
+    },
+    catalogConflictShopNames(): string[]|null {
+      const {catalogConflict} = this.$store.state.catalog;
+
+      if (catalogConflict.active && catalogConflict.shopNames.length) {
+        return catalogConflict.shopNames;
+      }
+      if (this.psAccountShopInConflict || catalogConflict.active) {
+        return this.shopsSharingCatalog;
+      }
+      return null;
     },
     catalogDataLoaded(): boolean {
       return this.$store.state.catalog.warmedUp === RequestState.SUCCESS;

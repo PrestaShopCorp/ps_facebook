@@ -1,5 +1,6 @@
 import {ActionContext} from 'vuex';
 import {fetchShop} from '@/lib/api/shopClient';
+import {HttpClientError} from '@/lib/api/HttpClientError';
 import ActionsTypes from './actions-types';
 import MutationsTypes from './mutations-types';
 import {runIf} from '@/lib/Promise';
@@ -119,7 +120,17 @@ export default {
         request: 'syncToggle',
         newState: RequestState.SUCCESS,
       });
-    } catch {
+    } catch (error) {
+      const errorData = error instanceof HttpClientError
+        ? error.data as {error?: string, shopsSharingCatalog?: string[]}|null
+        : null;
+
+      if (errorData?.error === 'CATALOG_SHARED_WITH_OTHER_SHOP') {
+        commit(MutationsTypes.SET_CATALOG_CONFLICT, {
+          active: true,
+          shopNames: errorData.shopsSharingCatalog || [],
+        });
+      }
       commit(MutationsTypes.SET_REQUEST_STATE, {
         request: 'syncToggle',
         newState: RequestState.FAILED,

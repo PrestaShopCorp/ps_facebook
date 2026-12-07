@@ -8,6 +8,12 @@ export type State = {
   report: ProductFeedReport,
   progress: ProductFeedProgress,
   requests: CatalogRequests,
+  catalogConflict: CatalogConflict,
+}
+
+export type CatalogConflict = {
+  active: boolean,
+  shopNames: string[],
 }
 
 export type CategoryMatchingStatus = {
@@ -77,5 +83,9 @@ export const state: State = {
     scan: RequestState.IDLE,
     requestNextSyncFull: RequestState.IDLE,
     catalogReport: RequestState.IDLE,
+  },
+  catalogConflict: {
+    active: !!window.psAccountShopInConflict,
+    shopNames: window.psFacebookShopsSharingCatalog || [],
   },
 };

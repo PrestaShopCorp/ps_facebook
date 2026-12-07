@@ -5,6 +5,7 @@ import {
   ProductFeedReport,
   CategoryMatchingStatus,
   CatalogRequests,
+  CatalogConflict,
 } from './state';
 
 export default {
@@ -37,6 +38,12 @@ export default {
       ...state.categoryMatching,
       ...payload,
     };
+  },
+  [MutationsTypes.SET_CATALOG_CONFLICT](
+    state: LocalState,
+    payload: CatalogConflict,
+  ) {
+    state.catalogConflict = payload;
   },
 
   [MutationsTypes.SET_REQUEST_STATE](
