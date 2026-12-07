@@ -124,7 +124,7 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
 
         $accessTokenProvider->refreshTokens();
         $this->configurationAdapter->updateValue(Config::PS_FACEBOOK_FORCED_DISCONNECT, false);
-        $this->configurationAdapter->deleteByName(Config::PS_FACEBOOK_SUSPENSION_REASON);
+        $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_SUSPENSION_REASON);
 
         $this->render(
             json_encode([
@@ -650,7 +650,7 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
         }
         if (isset($inputs['drop_test_event'])) {
             $success = $success &&
-                $this->configurationAdapter->deleteByName(Config::PS_FACEBOOK_CAPI_TEST_EVENT_CODE);
+                $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_CAPI_TEST_EVENT_CODE);
         }
 
         $this->render(json_encode(['success' => $success]), $success ? 200 : 400);

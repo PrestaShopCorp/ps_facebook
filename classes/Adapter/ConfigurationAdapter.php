@@ -21,12 +21,12 @@
 namespace PrestaShop\Module\PrestashopFacebook\Adapter;
 
 use Configuration;
-use Shop;
+use Db;
 
 class ConfigurationAdapter
 {
     /**
-     * @var Shop
+     * @var int
      */
     private $shopId;
 
@@ -56,5 +56,29 @@ class ConfigurationAdapter
     public function deleteByName($key)
     {
         return Configuration::deleteByName($key);
+    }
+
+    public function deleteFromContext($key)
+    {
+        $db = Db::getInstance();
+        $where = '`name` = "' . pSQL($key) . '" AND `id_shop` = ' . (int) $this->shopId;
+
+        $success = $db->execute(
+            'DELETE FROM `' . _DB_PREFIX_ . 'configuration_lang`
+            WHERE `id_configuration` IN (
+                SELECT `id_configuration` FROM (
+                    SELECT `id_configuration` FROM `' . _DB_PREFIX_ . 'configuration` WHERE ' . $where . '
+                ) AS c
+            )'
+        );
+        $success = $db->delete('configuration', $where) && $success;
+
+        if (method_exists(Configuration::class, 'resetStaticCache')) {
+            Configuration::resetStaticCache();
+        } elseif (method_exists(Configuration::class, 'clearConfigurationCacheForTesting')) {
+            Configuration::clearConfigurationCacheForTesting();
+        }
+
+        return $success;
     }
 }

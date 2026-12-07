@@ -52,9 +52,9 @@ class ConfigurationHandler
         $this->configurationAdapter->updateValue(Config::PS_FACEBOOK_CATALOG_ID, isset($onboardingParams['fbe']['catalog_id']) ? $onboardingParams['fbe']['catalog_id'] : '');
         $this->configurationAdapter->updateValue(Config::PS_FACEBOOK_PIXEL_ENABLED, true);
 
-        $this->configurationAdapter->deleteByName(Config::PS_FACEBOOK_USER_ACCESS_TOKEN_EXPIRATION_DATE);
-        $this->configurationAdapter->deleteByName(Config::PS_FACEBOOK_SYSTEM_ACCESS_TOKEN);
-        $this->configurationAdapter->deleteByName(Config::PS_FACEBOOK_CAPI_TEST_EVENT_CODE);
+        $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_USER_ACCESS_TOKEN_EXPIRATION_DATE);
+        $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_SYSTEM_ACCESS_TOKEN);
+        $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_CAPI_TEST_EVENT_CODE);
     }
 
     public function cleanOnboardingConfiguration()
@@ -82,7 +82,7 @@ class ConfigurationHandler
         }
 
         foreach ($dataConfigurationKeys as $key) {
-            $this->configurationAdapter->deleteByName($key);
+            $this->configurationAdapter->deleteFromContext($key);
         }
     }
 }
