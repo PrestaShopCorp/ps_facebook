@@ -39,6 +39,7 @@ use PrestaShop\Module\PrestashopFacebook\Provider\FbeDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\FbeFeatureDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\GoogleCategoryProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\GoogleCategoryProviderInterface;
+use PrestaShop\Module\PrestashopFacebook\Provider\MultishopDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\PrevalidationScanDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\ProductSyncReportProvider;
 use PrestaShop\Module\PrestashopFacebook\Repository\GoogleCategoryRepository;
@@ -238,6 +239,27 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
     {
         $inputs = json_decode(Tools::file_get_contents('php://input'), true);
         $turnOn = $inputs['turn_on'];
+
+        if ($turnOn) {
+            $multishopDataProvider = $this->module->getService(MultishopDataProvider::class);
+            $shopNamesSharingCatalog = $multishopDataProvider->getShopNamesSharingCatalog((int) $this->context->shop->id);
+
+            if (!empty($shopNamesSharingCatalog)) {
+                $this->render(
+                    json_encode(
+                        [
+                            'success' => false,
+                            'error' => 'CATALOG_SHARED_WITH_OTHER_SHOP',
+                            'message' => 'This catalog is already used by shop ' . implode(', ', $shopNamesSharingCatalog) . '. Reconnect this shop and create a new catalog for it.',
+                            'shopsSharingCatalog' => $shopNamesSharingCatalog,
+                            'turnOn' => false,
+                        ]
+                    ), 409
+                );
+
+                return;
+            }
+        }
 
         $externalBusinessId = $this->configurationAdapter->get(Config::PS_FACEBOOK_EXTERNAL_BUSINESS_ID);
         try {

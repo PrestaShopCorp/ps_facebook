@@ -24,6 +24,7 @@ use PrestaShop\Module\PrestashopFacebook\Config\Config;
 use PrestaShop\Module\PrestashopFacebook\Config\Env;
 use PrestaShop\Module\PrestashopFacebook\Handler\ErrorHandler\ErrorHandler;
 use PrestaShop\Module\PrestashopFacebook\Presenter\ModuleUpgradePresenter;
+use PrestaShop\Module\PrestashopFacebook\Provider\MultishopDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Repository\ShopRepository;
 use PrestaShop\PrestaShop\Core\Addon\Module\ModuleManagerBuilder;
 use PrestaShop\PsAccountsInstaller\Installer\Facade\PsAccounts;
@@ -111,6 +112,9 @@ class AdminPsfacebookModuleController extends ModuleAdminController
 
         $psAccountsData = $this->getPsAccountsData();
 
+        $multishopDataProvider = $this->module->getService(MultishopDataProvider::class);
+        $currentShopId = (int) $this->context->shop->id;
+
         /************************
          * PrestaShop CloudSync *
          ************************/
@@ -161,7 +165,9 @@ class AdminPsfacebookModuleController extends ModuleAdminController
                 ->present($this->module->name),
             'psAccountsToken' => $psAccountsData['psAccountsToken'],
             'defaultCategory' => $this->shopRepository->getDefaultCategoryShop(),
-            'psAccountShopInConflict' => false,
+            'psAccountShopInConflict' => $multishopDataProvider->isShopInCatalogConflict($currentShopId),
+            'psFacebookShopsSharingCatalog' => $multishopDataProvider->getShopNamesSharingCatalog($currentShopId),
+            'psFacebookShopsSharingPixel' => $multishopDataProvider->getShopNamesSharingPixel($currentShopId),
             'psFacebookAppId' => $this->env->get('PSX_FACEBOOK_APP_ID'),
             'psFacebookFbeUiUrl' => $this->env->get('PSX_FACEBOOK_UI_URL'),
             'psFacebookSegmentId' => $this->env->get('PSX_FACEBOOK_SEGMENT_API_KEY'),

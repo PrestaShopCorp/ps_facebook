@@ -37,12 +37,25 @@
           class="m-3"
           show
         >
-          <p
-            v-html="md2html($t('configuration.messages.shopInConflictError'))"
-          />
+          <p class="mb-0">
+            {{ $t('configuration.messages.catalogInConflictError', {
+              shopName: shopsSharingCatalog.join(', '),
+            }) }}
+          </p>
+        </b-alert>
+        <b-alert
+          v-else-if="shopsSharingPixel.length"
+          variant="warning"
+          class="m-3"
+          show
+        >
+          <p class="mb-0">
+            {{ $t('configuration.messages.pixelSharedWarning', {
+              shopName: shopsSharingPixel.join(', '),
+            }) }}
+          </p>
         </b-alert>
         <onboarding-deps-container
-          v-else
           :ps-accounts-onboarded="psAccountsOnboarded"
           :billing-running="GET_BILLING_SUBSCRIPTION_ACTIVE"
           :facebook-onboarded="IS_USER_ONBOARDED"
@@ -178,9 +191,8 @@
 </template>
 
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, PropType} from 'vue';
 import {mapGetters} from 'vuex';
-import Showdown from 'showdown';
 import MultiStoreSelector from '@/components/multistore/multi-store-selector.vue';
 import PsModal from '@/components/commons/ps-modal.vue';
 import LoadingPageSpinner from '@/components/spinner/loading-page-spinner.vue';
@@ -271,6 +283,16 @@ export default defineComponent({
       type: Boolean,
       required: false,
       default: () => window.psAccountShopInConflict,
+    },
+    shopsSharingCatalog: {
+      type: Array as PropType<string[]>,
+      required: false,
+      default: () => window.psFacebookShopsSharingCatalog || [],
+    },
+    shopsSharingPixel: {
+      type: Array as PropType<string[]>,
+      required: false,
+      default: () => window.psFacebookShopsSharingPixel || [],
     },
     currency: {
       type: String,
@@ -698,7 +720,6 @@ export default defineComponent({
         errorButton: error.reason ? 'configuration.facebook.notConnected.connectButton' : 'configuration.messages.reloadButton',
       };
     },
-    md2html: (md) => (new Showdown.Converter()).makeHtml(md),
   },
   watch: {
     contextPsFacebook: {
