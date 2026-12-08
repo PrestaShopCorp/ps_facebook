@@ -102,6 +102,30 @@ class MultishopDataProvider
 
     /**
      * @param int $currentShopId
+     *
+     * @return string[]
+     */
+    public function getOtherShopNamesWithCatalog($currentShopId)
+    {
+        $shopNames = [];
+
+        foreach ($this->shopRepository->getOtherShopsFacebookAssets((int) $currentShopId) as $shopData) {
+            if ((int) $shopData['id_shop'] === (int) $currentShopId) {
+                continue;
+            }
+
+            if (trim((string) $shopData['catalog_id']) === '') {
+                continue;
+            }
+
+            $shopNames[] = (string) $shopData['name'];
+        }
+
+        return $shopNames;
+    }
+
+    /**
+     * @param int $currentShopId
      * @param string $configurationKey
      * @param string $column
      *

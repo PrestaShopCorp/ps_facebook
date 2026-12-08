@@ -27,7 +27,7 @@
           :module-version-check="psCloudSyncVersionCheck"
         />
         <banner-catalog-sharing
-          v-if="facebookConnected && catalogDataLoaded && !GET_CATALOG_PAGE_ENABLED"
+          v-if="showCatalogSharingBanner"
           :on-catalog-page="false"
           class="m-3"
         />
@@ -35,6 +35,7 @@
           v-if="catalogConflictShopNames"
           :shop-names="catalogConflictShopNames"
           class="m-3"
+          @chooseAnotherCatalog="onChooseAnotherCatalog"
         />
         <b-alert
           v-else-if="shopsSharingPixel.length"
@@ -180,6 +181,20 @@
     <modal-configuration-completed
       v-if="psFacebookJustOnboarded"
     />
+
+    <modal-catalog-notice
+      v-if="showCatalogNotice"
+      :shop-names="catalogNoticeShopNames"
+      @continue="openSetupPopup"
+      @hidden="showCatalogNotice = false"
+    />
+
+    <modal-catalog-conflict
+      v-if="showCatalogConflictModal"
+      :shop-names="catalogConflictShopNames || []"
+      @chooseAnotherCatalog="onChooseAnotherCatalog"
+      @hidden="showCatalogConflictModal = false"
+    />
   </div>
 </template>
 
@@ -200,6 +215,8 @@ import {OnboardingContext} from '@/store/modules/onboarding/state';
 import TwoPanelCols from '@/components/configuration/two-panel-cols.vue';
 import KeyFeatures from '@/components/configuration/key-features.vue';
 import ModalConfigurationCompleted from '@/components/configuration/modal-configuration-completed.vue';
+import ModalCatalogNotice from '@/components/configuration/modal-catalog-notice.vue';
+import ModalCatalogConflict from '@/components/configuration/modal-catalog-conflict.vue';
 import BannerCatalogSharing from '@/components/catalog/summary/banner-catalog-sharing.vue';
 import AlertCatalogConflict from '@/components/catalog/summary/alert-catalog-conflict.vue';
 import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
@@ -250,6 +267,8 @@ export default defineComponent({
     KeyFeatures,
     LoadingPageSpinner,
     MessagesContainer,
+    ModalCatalogConflict,
+    ModalCatalogNotice,
     ModalConfigurationCompleted,
     ModuleActionNeeded,
     MultiStoreSelector,
@@ -274,11 +293,6 @@ export default defineComponent({
       required: false,
       default: () => window.psAccountsToken,
     },
-    psAccountShopInConflict: {
-      type: Boolean,
-      required: false,
-      default: () => window.psAccountShopInConflict,
-    },
     shopsSharingCatalog: {
       type: Array as PropType<string[]>,
       required: false,
@@ -288,6 +302,11 @@ export default defineComponent({
       type: Array as PropType<string[]>,
       required: false,
       default: () => window.psFacebookShopsSharingPixel || [],
+    },
+    otherShopsWithCatalog: {
+      type: Array as PropType<string[]>,
+      required: false,
+      default: () => window.psFacebookOtherShopsWithCatalog || [],
     },
     currency: {
       type: String,
@@ -402,13 +421,25 @@ export default defineComponent({
     catalogConflictShopNames(): string[]|null {
       const {catalogConflict} = this.$store.state.catalog;
 
-      if (catalogConflict.active && catalogConflict.shopNames.length) {
-        return catalogConflict.shopNames;
+      if (!catalogConflict.active) {
+        return null;
       }
-      if (this.psAccountShopInConflict || catalogConflict.active) {
-        return this.shopsSharingCatalog;
-      }
-      return null;
+      return catalogConflict.shopNames.length
+        ? catalogConflict.shopNames
+        : this.shopsSharingCatalog;
+    },
+    catalogNoticeShopNames(): string[] {
+      return Array.from(new Set([
+        ...this.otherShopsWithCatalog,
+        ...this.previousConflictShopNames,
+        ...(this.catalogConflictShopNames || []),
+      ]));
+    },
+    showCatalogSharingBanner(): boolean {
+      return this.facebookConnected
+        && this.catalogDataLoaded
+        && !this.GET_CATALOG_PAGE_ENABLED
+        && !this.catalogConflictShopNames;
     },
     catalogDataLoaded(): boolean {
       return this.$store.state.catalog.warmedUp === RequestState.SUCCESS;
@@ -428,6 +459,9 @@ export default defineComponent({
       exchangeTokensErrored: false,
       cloudSyncSharingConsentGiven: false,
       encourageToRetry: false as boolean,
+      showCatalogNotice: false as boolean,
+      showCatalogConflictModal: false as boolean,
+      previousConflictShopNames: [] as string[],
     };
   },
   created() {
@@ -435,6 +469,10 @@ export default defineComponent({
       this.fetchData();
     } else {
       this.loading = false;
+    }
+    if (this.$route?.query?.chooseAnotherCatalog) {
+      this.$router.replace({query: {}});
+      this.onChooseAnotherCatalog();
     }
   },
   methods: {
@@ -482,6 +520,13 @@ export default defineComponent({
       });
     },
     onFbeOnboardClick() {
+      if (this.catalogNoticeShopNames.length) {
+        this.showCatalogNotice = true;
+        return;
+      }
+      this.openSetupPopup();
+    },
+    openSetupPopup() {
       this.popup = this.openPopup();
       this.showPopupGlass = true;
     },
@@ -490,9 +535,29 @@ export default defineComponent({
       this.showPopupGlass = true;
     },
     onUninstallClick() {
+      this.disconnectFromFacebook();
+
+      this.$segment.track('[FBK] Click on unlink', {
+        module: 'ps_facebook',
+      });
+    },
+    onChooseAnotherCatalog() {
+      this.showCatalogConflictModal = false;
+      this.previousConflictShopNames = this.catalogConflictShopNames || [];
+      this.disconnectFromFacebook().then((disconnected: boolean) => {
+        if (disconnected) {
+          this.showCatalogNotice = true;
+        }
+      });
+
+      this.$segment.track('[FBK] Click on choose another catalog', {
+        module: 'ps_facebook',
+      });
+    },
+    disconnectFromFacebook(): Promise<boolean> {
       this.loading = true;
       // FIXME: Duplicated by ensureTokensExchanged()
-      fetch(this.fbeOnboardingUninstallRoute)
+      return fetch(this.fbeOnboardingUninstallRoute)
         .then((res) => {
           if (!res.ok) {
             throw new Error(res.statusText || res.status);
@@ -507,14 +572,14 @@ export default defineComponent({
           this.psFacebookJustOnboarded = false;
           this.loading = false;
           this.$store.commit('catalog/RESET');
+          this.$store.commit('catalog/SET_CATALOG_CONFLICT', {active: false, shopNames: []});
+          return true;
         }).catch((error) => {
           console.error(error);
           this.setErrorsFromFbCall(error);
+          this.loading = false;
+          return false;
         });
-
-      this.$segment.track('[FBK] Click on unlink', {
-        module: 'ps_facebook',
-      });
     },
     onPixelActivation() {
       const actualState = this.contextPsFacebook.pixel.isActive;
@@ -615,6 +680,10 @@ export default defineComponent({
           throw new Error('Error!');
         }
         console.log('Onboarding successfull on PrestaShop side.');
+        this.$store.commit('catalog/SET_CATALOG_CONFLICT', {
+          active: !!res.shopsSharingCatalog?.length,
+          shopNames: res.shopsSharingCatalog || [],
+        });
         if (this.$segment) {
           this.$segment.track('[FBK] Onboarding - FBE connected', {
             module: 'ps_facebook',
@@ -646,7 +715,11 @@ export default defineComponent({
         }
         this.loading = false;
         this.showTokensGlass = false;
-        this.psFacebookJustOnboarded = true;
+        if (this.$store.state.catalog.catalogConflict.active) {
+          this.showCatalogConflictModal = true;
+        } else {
+          this.psFacebookJustOnboarded = true;
+        }
       }).catch((error) => {
         console.error('Tokens exchange failure. Please refresh the page, or you will need to onboard again in 1 hour.');
         console.error(error);

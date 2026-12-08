@@ -117,6 +117,28 @@ class MultishopDataProviderTest extends TestCase
         $this->assertTrue($provider->isShopInCatalogConflict(1));
     }
 
+    public function testOtherShopNamesWithCatalog()
+    {
+        $provider = $this->createProvider(false, false, [
+            $this->shopRow(1, 'Shop LT', '111', null),
+            $this->shopRow(2, 'Shop DE', '222', null),
+            $this->shopRow(3, 'Shop FR', '', null),
+            $this->shopRow(4, 'Shop ES', null, null),
+            $this->shopRow(5, 'Shop IT', '111', null),
+        ]);
+
+        $this->assertSame(['Shop DE', 'Shop IT'], $provider->getOtherShopNamesWithCatalog(1));
+    }
+
+    public function testOtherShopNamesWithCatalogWhenNoOtherShopIsConnected()
+    {
+        $provider = $this->createProvider('111', '999', [
+            $this->shopRow(2, 'Shop DE', '', ''),
+        ]);
+
+        $this->assertSame([], $provider->getOtherShopNamesWithCatalog(1));
+    }
+
     /**
      * @param string|false $catalogId
      * @param string|false $pixelId

@@ -168,6 +168,7 @@ class AdminPsfacebookModuleController extends ModuleAdminController
             'psAccountShopInConflict' => $multishopDataProvider->isShopInCatalogConflict($currentShopId),
             'psFacebookShopsSharingCatalog' => $multishopDataProvider->getShopNamesSharingCatalog($currentShopId),
             'psFacebookShopsSharingPixel' => $multishopDataProvider->getShopNamesSharingPixel($currentShopId),
+            'psFacebookOtherShopsWithCatalog' => $multishopDataProvider->getOtherShopNamesWithCatalog($currentShopId),
             'psFacebookAppId' => $this->env->get('PSX_FACEBOOK_APP_ID'),
             'psFacebookFbeUiUrl' => $this->env->get('PSX_FACEBOOK_UI_URL'),
             'psFacebookSegmentId' => $this->env->get('PSX_FACEBOOK_SEGMENT_API_KEY'),

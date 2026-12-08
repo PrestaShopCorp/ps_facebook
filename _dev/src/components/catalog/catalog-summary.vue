@@ -9,10 +9,11 @@
       v-if="catalogConflict.active"
       :shop-names="catalogConflict.shopNames"
       class="m-3"
+      @chooseAnotherCatalog="onChooseAnotherCatalog"
     />
 
     <banner-catalog-sharing
-      v-if="!GET_CATALOG_PAGE_ENABLED"
+      v-if="!GET_CATALOG_PAGE_ENABLED && !catalogConflict.active"
       :on-catalog-page="true"
       class="m-3"
     />
@@ -96,6 +97,14 @@ export default defineComponent({
     ...mapGetters('onboarding', [
       GettersTypesOnboarding.GET_CATALOG_ID,
     ]),
+  },
+  methods: {
+    onChooseAnotherCatalog(): void {
+      this.$router.push({
+        name: 'Configuration',
+        query: {chooseAnotherCatalog: '1'},
+      });
+    },
   },
   watch: {
     GET_SYNCHRONIZATION_ACTIVE(newValue: boolean): void {

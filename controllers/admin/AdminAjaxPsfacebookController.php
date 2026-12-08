@@ -126,10 +126,13 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
         $this->configurationAdapter->updateValue(Config::PS_FACEBOOK_FORCED_DISCONNECT, false);
         $this->configurationAdapter->deleteFromContext(Config::PS_FACEBOOK_SUSPENSION_REASON);
 
+        $multishopDataProvider = $this->module->getService(MultishopDataProvider::class);
+
         $this->render(
             json_encode([
                 'success' => true,
                 'contextPsFacebook' => $facebookContext,
+                'shopsSharingCatalog' => $multishopDataProvider->getShopNamesSharingCatalog((int) $this->context->shop->id),
             ]), 200
         );
     }
