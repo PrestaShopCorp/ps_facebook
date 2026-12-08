@@ -21,11 +21,13 @@
 use PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter;
 use PrestaShop\Module\PrestashopFacebook\API\Client\FacebookClient;
 use PrestaShop\Module\PrestashopFacebook\Config\Config;
+use PrestaShop\Module\PrestashopFacebook\Exception\FacebookClientException;
 use PrestaShop\Module\PrestashopFacebook\Exception\FacebookDependencyUpdateException;
 use PrestaShop\Module\PrestashopFacebook\Exception\FacebookOnboardException;
 use PrestaShop\Module\PrestashopFacebook\Exception\FacebookPrevalidationScanException;
 use PrestaShop\Module\PrestashopFacebook\Exception\FacebookProductSyncException;
 use PrestaShop\Module\PrestashopFacebook\Factory\PsApiClientFactory;
+use PrestaShop\Module\PrestashopFacebook\Handler\CatalogPreparationHandler;
 use PrestaShop\Module\PrestashopFacebook\Handler\CategoryMatchHandler;
 use PrestaShop\Module\PrestashopFacebook\Handler\ConfigurationHandler;
 use PrestaShop\Module\PrestashopFacebook\Handler\ErrorHandler\ErrorHandler;
@@ -135,6 +137,37 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
                 'shopsSharingCatalog' => $multishopDataProvider->getShopNamesSharingCatalog((int) $this->context->shop->id),
                 'shopsSharingPixel' => $multishopDataProvider->getShopNamesSharingPixel((int) $this->context->shop->id),
             ]), 200
+        );
+    }
+
+    public function displayAjaxPrepareCatalogForSetup()
+    {
+        $catalogPreparationHandler = $this->module->getService(CatalogPreparationHandler::class);
+        $catalogId = null;
+
+        try {
+            $catalogId = $catalogPreparationHandler->prepareCatalog(
+                (int) $this->context->shop->id,
+                (string) $this->context->shop->name
+            );
+        } catch (Throwable $e) {
+            $this->errorHandler->handle(
+                new FacebookClientException(
+                    'Failed to prepare a catalog before Facebook setup',
+                    FacebookClientException::FACEBOOK_CLIENT_POST_FUNCTION_EXCEPTION,
+                    $e
+                ),
+                $e->getCode(),
+                false
+            );
+        }
+
+        $this->render(
+            json_encode([
+                'catalogId' => $catalogId,
+                'catalogName' => $catalogId ? $catalogPreparationHandler->getCatalogName((string) $this->context->shop->name) : null,
+            ]),
+            200
         );
     }
 

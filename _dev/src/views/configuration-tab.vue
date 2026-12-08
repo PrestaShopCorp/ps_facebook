@@ -185,7 +185,9 @@
     <modal-catalog-notice
       v-if="showCatalogNotice"
       :shop-names="catalogNoticeShopNames"
-      @continue="openSetupPopup"
+      :preparing="preparingCatalog"
+      :prepared-catalog-name="preparedCatalog.name"
+      @continue="openSetupPopup(preparedCatalog.id)"
       @hidden="showCatalogNotice = false"
     />
 
@@ -223,8 +225,11 @@ import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesApp from '@/store/modules/app/getters-types';
 import {RequestState} from '@/store/types';
+import {fetchShop} from '@/lib/api/shopClient';
 
-const generateOpenPopup: () => () => Window|null = window.psFacebookGenerateOpenPopup || (
+type OpenPopup = (catalogId?: string|null) => Window|null;
+
+const generateOpenPopup: () => OpenPopup = window.psFacebookGenerateOpenPopup || (
   (component, popupUrl: string) => {
     const canGeneratePopup = (
       component.contextPsAccounts.currentShop
@@ -388,7 +393,7 @@ export default defineComponent({
       return (this.GET_BILLING_SUBSCRIPTION_ACTIVE
         && !!this.contextPsFacebook?.facebookBusinessManager?.id);
     },
-    openPopup(): () => Window|null {
+    openPopup(): OpenPopup {
       if (!this.externalBusinessId) {
         return () => null;
       }
@@ -445,6 +450,9 @@ export default defineComponent({
       showCatalogConflictModal: false as boolean,
       previousConflictShopNames: [] as string[],
       pixelSharedShopNames: [...this.shopsSharingPixel] as string[],
+      preparingCatalog: false as boolean,
+      preparedCatalog: {id: null, name: null} as {id: string|null, name: string|null},
+      setupCatalogId: null as string|null,
     };
   },
   created() {
@@ -504,10 +512,29 @@ export default defineComponent({
     },
     onFbeOnboardClick() {
       if (this.catalogNoticeShopNames.length) {
-        this.showCatalogNotice = true;
+        this.showCatalogSetupNotice();
         return;
       }
       this.openSetupPopup();
+    },
+    showCatalogSetupNotice() {
+      this.showCatalogNotice = true;
+      this.prepareCatalogForSetup();
+    },
+    async prepareCatalogForSetup() {
+      this.preparingCatalog = true;
+      try {
+        const result = await fetchShop('prepareCatalogForSetup');
+        this.preparedCatalog = {
+          id: result?.catalogId || null,
+          name: result?.catalogId ? result.catalogName : null,
+        };
+      } catch (error) {
+        console.error(error);
+        this.preparedCatalog = {id: null, name: null};
+      } finally {
+        this.preparingCatalog = false;
+      }
     },
     getSafePopup(): Window|null {
       // The popup can be unreachable if closed of blocked by CORS policy.
@@ -530,9 +557,10 @@ export default defineComponent({
     setPopup(popup: Window|null) {
       this.popupHolder.window = popup;
     },
-    openSetupPopup() {
+    openSetupPopup(catalogId: string|null = null) {
       this.popupReceptionDuplicate = false;
-      this.setPopup(this.openPopup());
+      this.setupCatalogId = catalogId;
+      this.setPopup(this.openPopup(catalogId));
       this.showPopupGlass = true;
     },
     onEditClick() {
@@ -550,7 +578,7 @@ export default defineComponent({
       this.previousConflictShopNames = this.catalogConflictShopNames || [];
       this.disconnectFromFacebook().then((disconnected: boolean) => {
         if (disconnected) {
-          this.showCatalogNotice = true;
+          this.showCatalogSetupNotice();
         }
       });
 
@@ -774,7 +802,7 @@ export default defineComponent({
       if (safePopup) {
         safePopup.focus();
       } else {
-        this.setPopup(this.openPopup());
+        this.setPopup(this.openPopup(this.setupCatalogId));
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on black screen', {

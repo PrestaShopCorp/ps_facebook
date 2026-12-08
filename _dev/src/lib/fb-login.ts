@@ -20,7 +20,7 @@ const openPopupGenerator = (
   closeCallback: Function,
   responseCallback: Function,
   errorCallback?: Function,
-): () => Window|null => {
+): (catalogId?: string|null) => Window|null => {
   let popup: Window|null = null;
 
   const listener = (event: MessageEvent): boolean => {
@@ -61,11 +61,12 @@ const openPopupGenerator = (
   window.addEventListener('message', listener);
 
   console.log('openPopup() generated');
-  return () => {
+  return (catalogId?: string|null) => {
+    const catalogQuery = catalogId ? `&catalog_id=${encodeURIComponent(catalogId)}` : '';
     const query = `?ebid=${ebid}&jwt=${jwt}&cur=${currency}&tz=${encodeURIComponent(timezone)
     }&locale=${encodeURIComponent(locale)}&corr=${encodeURIComponent(correlationId || v4())
     }&name=${encodeURIComponent(shopName)}&return_to=${encodeURIComponent(returnTo)
-    }&shop_domain=${encodeURIComponent(shopDomain)}`;
+    }&shop_domain=${encodeURIComponent(shopDomain)}${catalogQuery}`;
     const p = 'scrollbars=no,resizable=no,status=no,location=no,toolbar=no,menubar=no,width=564,height=671';
     popup = window.open(popupDomain + popupPath + query, 'ps_facebook_fbe_onboarding', p);
     if (popup) {
