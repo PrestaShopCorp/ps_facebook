@@ -289,6 +289,46 @@ class FacebookClient
         );
     }
 
+    /**
+     * @param string $businessManagerId
+     * @param string $name
+     * @param string $accessToken
+     *
+     * @return string|null
+     */
+    public function createProductCatalog($businessManagerId, $name, $accessToken)
+    {
+        $responseContent = $this->post(
+            $businessManagerId . '/owned_product_catalogs',
+            [],
+            [
+                'name' => $name,
+                'access_token' => $accessToken,
+            ]
+        );
+
+        return !empty($responseContent['id']) ? (string) $responseContent['id'] : null;
+    }
+
+    /**
+     * @param string $catalogId
+     * @param string $accessToken
+     *
+     * @return bool
+     */
+    public function productCatalogExists($catalogId, $accessToken)
+    {
+        $response = $this->client->get("/{$this->sdkVersion}/{$catalogId}", [
+            'access_token' => $accessToken,
+            'fields' => 'id',
+        ]);
+        $responseContent = $response->getBody();
+
+        return $response->isSuccessful()
+            && isset($responseContent['id'])
+            && (string) $responseContent['id'] === (string) $catalogId;
+    }
+
     public function disconnectFromFacebook()
     {
         $this->uninstallFbe();

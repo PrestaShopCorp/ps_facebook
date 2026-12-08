@@ -158,7 +158,9 @@
       "catalogNotice": {
         "title": "Use a separate catalog for this shop",
         "otherShops": "Shop {shopName} is already connected to a Facebook catalog. Each shop needs its own catalog, otherwise products from both shops overwrite each other.",
-        "prefill": "Facebook will pre-fill the catalog of shop {shopName}. On the \"Confirm settings\" screen, click Catalog and choose Create new (or another catalog)."
+        "prefill": "Facebook will pre-fill the catalog of shop {shopName}. On the \"Confirm settings\" screen, click Catalog and choose Create new (or another catalog).",
+        "preparing": "Preparing a separate catalog for this shop...",
+        "prepared": "We created a new catalog \"{catalogName}\" for this shop. It should already be selected on the \"Confirm settings\" screen. Check the Catalog row: it must show \"{catalogName}\", not the catalog of shop {shopName}. If it does not, click Catalog and choose \"{catalogName}\"."
       },
       "catalogConflict": {
         "title": "This shop uses the same catalog as another shop",
