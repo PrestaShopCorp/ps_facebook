@@ -199,7 +199,7 @@
 </template>
 
 <script lang="ts">
-import {defineComponent, PropType} from 'vue';
+import {defineComponent, markRaw, PropType} from 'vue';
 import {mapGetters} from 'vuex';
 import MultiStoreSelector from '@/components/multistore/multi-store-selector.vue';
 import PsModal from '@/components/commons/ps-modal.vue';
@@ -400,24 +400,6 @@ export default defineComponent({
     contextPsFacebook(): OnboardingContext|null {
       return this.$store.getters['onboarding/GET_ONBOARDING_STATE'];
     },
-    safePopup(): Window|null {
-      // The popup can be unreachable if closed of blocked by CORS policy.
-      // We return it only when it is safe to do so (= allowed by the browser).
-      try {
-        if (!this.popup) {
-          return null;
-        }
-        // This should trigger an error in case of CORS.
-        this.popup.dispatchEvent(new Event('ping'));
-        return this.popup;
-      } catch (error) {
-        console.log('error', error instanceof DOMException);
-        if (error instanceof DOMException) {
-          return null;
-        }
-        throw error;
-      }
-    },
     catalogConflictShopNames(): string[]|null {
       const {catalogConflict} = this.$store.state.catalog;
 
@@ -453,7 +435,7 @@ export default defineComponent({
       alertSettings: {},
       loading: true,
       popupReceptionDuplicate: false,
-      popup: null as Window|null,
+      popupHolder: markRaw({window: null as Window|null}),
       shops: this.contextPsAccounts.shops || [],
       exchangeTokensTryAgain: false,
       exchangeTokensErrored: false,
@@ -527,13 +509,34 @@ export default defineComponent({
       }
       this.openSetupPopup();
     },
+    getSafePopup(): Window|null {
+      // The popup can be unreachable if closed of blocked by CORS policy.
+      // We return it only when it is safe to do so (= allowed by the browser).
+      try {
+        if (!this.popupHolder.window) {
+          return null;
+        }
+        // This should trigger an error in case of CORS.
+        this.popupHolder.window.dispatchEvent(new Event('ping'));
+        return this.popupHolder.window;
+      } catch (error) {
+        console.log('error', error instanceof DOMException);
+        if (error instanceof DOMException) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    setPopup(popup: Window|null) {
+      this.popupHolder.window = popup;
+    },
     openSetupPopup() {
-      this.popup = this.openPopup();
+      this.popupReceptionDuplicate = false;
+      this.setPopup(this.openPopup());
       this.showPopupGlass = true;
     },
     onEditClick() {
-      this.popup = this.openPopup();
-      this.showPopupGlass = true;
+      this.openSetupPopup();
     },
     onUninstallClick() {
       this.disconnectFromFacebook();
@@ -613,9 +616,7 @@ export default defineComponent({
     },
     onFbeOnboardClosed() {
       this.showPopupGlass = false;
-      if (this.safePopup) {
-        this.popup = null;
-      }
+      this.setPopup(null);
       if (!this.popupReceptionDuplicate) {
         this.encourageToRetry = true;
       }
@@ -630,20 +631,16 @@ export default defineComponent({
 
       if (!response.access_token) {
         this.showPopupGlass = false;
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
+        this.popupReceptionDuplicate = false;
         return;
       }
       this.loading = true;
       this.showTokensGlass = true;
 
       save(response).then(() => {
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
         this.alertSettings = {};
-        this.popupReceptionDuplicate = false;
 
         // after successfully onboarded, wait a few seconds,
         // then call exchange tokens route to force system token to be retrieved.
@@ -659,9 +656,7 @@ export default defineComponent({
         this.setErrorsFromFbCall(error);
         this.loading = false;
         this.showTokensGlass = false;
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
         this.popupReceptionDuplicate = false;
         this.$forceUpdate();
       });
@@ -774,10 +769,12 @@ export default defineComponent({
       );
     },
     glassClicked() {
-      if (this.safePopup) {
-        this.safePopup.focus();
+      const safePopup = this.getSafePopup();
+
+      if (safePopup) {
+        safePopup.focus();
       } else {
-        this.popup = this.openPopup();
+        this.setPopup(this.openPopup());
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on black screen', {
@@ -787,8 +784,10 @@ export default defineComponent({
     },
     closePopup(event) {
       event.stopPropagation(); // avoid popup to be focused before close
-      if (this.safePopup) {
-        this.safePopup.close();
+      const safePopup = this.getSafePopup();
+
+      if (safePopup) {
+        safePopup.close();
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on the cross to close the pop-in', {

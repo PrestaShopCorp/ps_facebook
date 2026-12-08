@@ -1,5 +1,8 @@
 import {v4} from 'uuid';
 
+let activeListener: ((event: MessageEvent) => boolean)|null = null;
+let closingLooper: number|null = null;
+
 const openPopupGenerator = (
   window: Window,
   returnTo: string, // example, use window.location.href
@@ -19,7 +22,6 @@ const openPopupGenerator = (
   errorCallback?: Function,
 ): () => Window|null => {
   let popup: Window|null = null;
-  let closingLooper: number | null = null;
 
   const listener = (event: MessageEvent): boolean => {
     const strippedPopupDomain = popupDomain.replace(/^(https?:\/\/[^/]+)(.*)/, '$1');
@@ -52,7 +54,10 @@ const openPopupGenerator = (
     return true;
   };
 
-  window.removeEventListener('message', listener);
+  if (activeListener) {
+    window.removeEventListener('message', activeListener);
+  }
+  activeListener = listener;
   window.addEventListener('message', listener);
 
   console.log('openPopup() generated');
