@@ -5,14 +5,21 @@
     id="catalogSummary"
     :class="{'catalogSummary__disabled': !GET_CATALOG_PAGE_ENABLED}"
   >
+    <alert-catalog-conflict
+      v-if="catalogConflict.active"
+      :shop-names="catalogConflict.shopNames"
+      class="m-3"
+      @chooseAnotherCatalog="onChooseAnotherCatalog"
+    />
+
     <banner-catalog-sharing
-      v-if="!GET_CATALOG_PAGE_ENABLED"
+      v-if="!GET_CATALOG_PAGE_ENABLED && !catalogConflict.active"
       :on-catalog-page="true"
       class="m-3"
     />
 
     <alert-sync-disabled
-      v-if="GET_CATALOG_PAGE_ENABLED && !GET_SYNCHRONIZATION_ACTIVE"
+      v-if="GET_CATALOG_PAGE_ENABLED && !GET_SYNCHRONIZATION_ACTIVE && !catalogConflict.active"
       class="m-3"
     />
 
@@ -50,13 +57,16 @@ import CardSurvey from '@/components/survey/card-survey.vue';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
 import BannerCatalogSharing from '@/components/catalog/summary/banner-catalog-sharing.vue';
+import AlertCatalogConflict from './summary/alert-catalog-conflict.vue';
 import AlertSyncDisabled from './summary/alert-sync-disabled.vue';
 import AlertSyncEnabled from './summary/alert-sync-enabled.vue';
 import {RequestState} from '@/store/types';
+import {CatalogConflict} from '@/store/modules/catalog/state';
 
 export default defineComponent({
   name: 'CatalogSummary',
   components: {
+    AlertCatalogConflict,
     AlertSyncDisabled,
     AlertSyncEnabled,
     BannerCatalogSharing,
@@ -75,6 +85,9 @@ export default defineComponent({
     loading(): boolean {
       return this.$store.state.catalog.warmedUp !== RequestState.SUCCESS;
     },
+    catalogConflict(): CatalogConflict {
+      return this.$store.state.catalog.catalogConflict;
+    },
     ...mapGetters('catalog', [
       GettersTypesCatalog.GET_CATALOG_PAGE_ENABLED,
       GettersTypesCatalog.GET_SYNCHRONIZATION_ACTIVE,
@@ -84,6 +97,14 @@ export default defineComponent({
     ...mapGetters('onboarding', [
       GettersTypesOnboarding.GET_CATALOG_ID,
     ]),
+  },
+  methods: {
+    onChooseAnotherCatalog(): void {
+      this.$router.push({
+        name: 'Configuration',
+        query: {chooseAnotherCatalog: '1'},
+      });
+    },
   },
   watch: {
     GET_SYNCHRONIZATION_ACTIVE(newValue: boolean): void {

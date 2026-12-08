@@ -40,7 +40,11 @@ export const fetchShop = async (action: string, params?: { [key: string]: unknow
     // We would like to get the body, check if a reason is returned by FB
     // then return it properly.
 
-    throw new HttpClientError(response.statusText, response.status);
+    throw new HttpClientError(
+      response.statusText,
+      response.status,
+      await response.json().catch(() => null),
+    );
   }
 
   return response.json();

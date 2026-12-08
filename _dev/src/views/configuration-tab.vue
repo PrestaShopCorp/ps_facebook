@@ -27,22 +27,29 @@
           :module-version-check="psCloudSyncVersionCheck"
         />
         <banner-catalog-sharing
-          v-if="facebookConnected && catalogDataLoaded && !GET_CATALOG_PAGE_ENABLED"
+          v-if="showCatalogSharingBanner"
           :on-catalog-page="false"
           class="m-3"
         />
+        <alert-catalog-conflict
+          v-if="catalogConflictShopNames"
+          :shop-names="catalogConflictShopNames"
+          class="m-3"
+          @chooseAnotherCatalog="onChooseAnotherCatalog"
+        />
         <b-alert
-          v-if="psAccountShopInConflict"
-          variant="danger"
+          v-else-if="pixelSharedShopNames.length"
+          variant="warning"
           class="m-3"
           show
         >
-          <p
-            v-html="md2html($t('configuration.messages.shopInConflictError'))"
-          />
+          <p class="mb-0">
+            {{ $t('configuration.messages.pixelSharedWarning', {
+              shopName: pixelSharedShopNames.join(', '),
+            }) }}
+          </p>
         </b-alert>
         <onboarding-deps-container
-          v-else
           :ps-accounts-onboarded="psAccountsOnboarded"
           :billing-running="GET_BILLING_SUBSCRIPTION_ACTIVE"
           :facebook-onboarded="IS_USER_ONBOARDED"
@@ -174,13 +181,26 @@
     <modal-configuration-completed
       v-if="psFacebookJustOnboarded"
     />
+
+    <modal-catalog-notice
+      v-if="showCatalogNotice"
+      :shop-names="catalogNoticeShopNames"
+      @continue="openSetupPopup"
+      @hidden="showCatalogNotice = false"
+    />
+
+    <modal-catalog-conflict
+      v-if="showCatalogConflictModal"
+      :shop-names="catalogConflictShopNames || []"
+      @chooseAnotherCatalog="onChooseAnotherCatalog"
+      @hidden="showCatalogConflictModal = false"
+    />
   </div>
 </template>
 
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, markRaw, PropType} from 'vue';
 import {mapGetters} from 'vuex';
-import Showdown from 'showdown';
 import MultiStoreSelector from '@/components/multistore/multi-store-selector.vue';
 import PsModal from '@/components/commons/ps-modal.vue';
 import LoadingPageSpinner from '@/components/spinner/loading-page-spinner.vue';
@@ -195,7 +215,10 @@ import {OnboardingContext} from '@/store/modules/onboarding/state';
 import TwoPanelCols from '@/components/configuration/two-panel-cols.vue';
 import KeyFeatures from '@/components/configuration/key-features.vue';
 import ModalConfigurationCompleted from '@/components/configuration/modal-configuration-completed.vue';
+import ModalCatalogNotice from '@/components/configuration/modal-catalog-notice.vue';
+import ModalCatalogConflict from '@/components/configuration/modal-catalog-conflict.vue';
 import BannerCatalogSharing from '@/components/catalog/summary/banner-catalog-sharing.vue';
+import AlertCatalogConflict from '@/components/catalog/summary/alert-catalog-conflict.vue';
 import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesApp from '@/store/modules/app/getters-types';
@@ -236,6 +259,7 @@ const generateOpenPopup: () => () => Window|null = window.psFacebookGenerateOpen
 export default defineComponent({
   name: 'ConfigurationTab',
   components: {
+    AlertCatalogConflict,
     BannerCatalogSharing,
     CardSurvey,
     FacebookNotConnected,
@@ -243,6 +267,8 @@ export default defineComponent({
     KeyFeatures,
     LoadingPageSpinner,
     MessagesContainer,
+    ModalCatalogConflict,
+    ModalCatalogNotice,
     ModalConfigurationCompleted,
     ModuleActionNeeded,
     MultiStoreSelector,
@@ -267,10 +293,20 @@ export default defineComponent({
       required: false,
       default: () => window.psAccountsToken,
     },
-    psAccountShopInConflict: {
-      type: Boolean,
+    shopsSharingCatalog: {
+      type: Array as PropType<string[]>,
       required: false,
-      default: () => window.psAccountShopInConflict,
+      default: () => window.psFacebookShopsSharingCatalog || [],
+    },
+    shopsSharingPixel: {
+      type: Array as PropType<string[]>,
+      required: false,
+      default: () => window.psFacebookShopsSharingPixel || [],
+    },
+    otherShopsWithCatalog: {
+      type: Array as PropType<string[]>,
+      required: false,
+      default: () => window.psFacebookOtherShopsWithCatalog || [],
     },
     currency: {
       type: String,
@@ -364,23 +400,28 @@ export default defineComponent({
     contextPsFacebook(): OnboardingContext|null {
       return this.$store.getters['onboarding/GET_ONBOARDING_STATE'];
     },
-    safePopup(): Window|null {
-      // The popup can be unreachable if closed of blocked by CORS policy.
-      // We return it only when it is safe to do so (= allowed by the browser).
-      try {
-        if (!this.popup) {
-          return null;
-        }
-        // This should trigger an error in case of CORS.
-        this.popup.dispatchEvent(new Event('ping'));
-        return this.popup;
-      } catch (error) {
-        console.log('error', error instanceof DOMException);
-        if (error instanceof DOMException) {
-          return null;
-        }
-        throw error;
+    catalogConflictShopNames(): string[]|null {
+      const {catalogConflict} = this.$store.state.catalog;
+
+      if (!catalogConflict.active) {
+        return null;
       }
+      return catalogConflict.shopNames.length
+        ? catalogConflict.shopNames
+        : this.shopsSharingCatalog;
+    },
+    catalogNoticeShopNames(): string[] {
+      return Array.from(new Set([
+        ...this.otherShopsWithCatalog,
+        ...this.previousConflictShopNames,
+        ...(this.catalogConflictShopNames || []),
+      ]));
+    },
+    showCatalogSharingBanner(): boolean {
+      return this.facebookConnected
+        && this.catalogDataLoaded
+        && !this.GET_CATALOG_PAGE_ENABLED
+        && !this.catalogConflictShopNames;
     },
     catalogDataLoaded(): boolean {
       return this.$store.state.catalog.warmedUp === RequestState.SUCCESS;
@@ -394,12 +435,16 @@ export default defineComponent({
       alertSettings: {},
       loading: true,
       popupReceptionDuplicate: false,
-      popup: null as Window|null,
+      popupHolder: markRaw({window: null as Window|null}),
       shops: this.contextPsAccounts.shops || [],
       exchangeTokensTryAgain: false,
       exchangeTokensErrored: false,
       cloudSyncSharingConsentGiven: false,
       encourageToRetry: false as boolean,
+      showCatalogNotice: false as boolean,
+      showCatalogConflictModal: false as boolean,
+      previousConflictShopNames: [] as string[],
+      pixelSharedShopNames: [...this.shopsSharingPixel] as string[],
     };
   },
   created() {
@@ -407,6 +452,10 @@ export default defineComponent({
       this.fetchData();
     } else {
       this.loading = false;
+    }
+    if (this.$route?.query?.chooseAnotherCatalog) {
+      this.$router.replace({query: {}});
+      this.onChooseAnotherCatalog();
     }
   },
   methods: {
@@ -454,17 +503,65 @@ export default defineComponent({
       });
     },
     onFbeOnboardClick() {
-      this.popup = this.openPopup();
+      if (this.catalogNoticeShopNames.length) {
+        this.showCatalogNotice = true;
+        return;
+      }
+      this.openSetupPopup();
+    },
+    getSafePopup(): Window|null {
+      // The popup can be unreachable if closed of blocked by CORS policy.
+      // We return it only when it is safe to do so (= allowed by the browser).
+      try {
+        if (!this.popupHolder.window) {
+          return null;
+        }
+        // This should trigger an error in case of CORS.
+        this.popupHolder.window.dispatchEvent(new Event('ping'));
+        return this.popupHolder.window;
+      } catch (error) {
+        console.log('error', error instanceof DOMException);
+        if (error instanceof DOMException) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    setPopup(popup: Window|null) {
+      this.popupHolder.window = popup;
+    },
+    openSetupPopup() {
+      this.popupReceptionDuplicate = false;
+      this.setPopup(this.openPopup());
       this.showPopupGlass = true;
     },
     onEditClick() {
-      this.popup = this.openPopup();
-      this.showPopupGlass = true;
+      this.openSetupPopup();
     },
     onUninstallClick() {
+      this.disconnectFromFacebook();
+
+      this.$segment.track('[FBK] Click on unlink', {
+        module: 'ps_facebook',
+      });
+    },
+    onChooseAnotherCatalog() {
+      this.showCatalogConflictModal = false;
+      this.previousConflictShopNames = this.catalogConflictShopNames || [];
+      this.disconnectFromFacebook().then((disconnected: boolean) => {
+        if (disconnected) {
+          this.showCatalogNotice = true;
+        }
+      });
+
+      this.$segment.track('[FBK] Click on choose another catalog', {
+        module: 'ps_facebook',
+      });
+    },
+    disconnectFromFacebook(): Promise<boolean> {
       this.loading = true;
       // FIXME: Duplicated by ensureTokensExchanged()
-      fetch(this.fbeOnboardingUninstallRoute)
+      return fetch(this.fbeOnboardingUninstallRoute)
         .then((res) => {
           if (!res.ok) {
             throw new Error(res.statusText || res.status);
@@ -479,14 +576,15 @@ export default defineComponent({
           this.psFacebookJustOnboarded = false;
           this.loading = false;
           this.$store.commit('catalog/RESET');
+          this.$store.commit('catalog/SET_CATALOG_CONFLICT', {active: false, shopNames: []});
+          this.pixelSharedShopNames = [];
+          return true;
         }).catch((error) => {
           console.error(error);
           this.setErrorsFromFbCall(error);
+          this.loading = false;
+          return false;
         });
-
-      this.$segment.track('[FBK] Click on unlink', {
-        module: 'ps_facebook',
-      });
     },
     onPixelActivation() {
       const actualState = this.contextPsFacebook.pixel.isActive;
@@ -518,9 +616,7 @@ export default defineComponent({
     },
     onFbeOnboardClosed() {
       this.showPopupGlass = false;
-      if (this.safePopup) {
-        this.popup = null;
-      }
+      this.setPopup(null);
       if (!this.popupReceptionDuplicate) {
         this.encourageToRetry = true;
       }
@@ -535,20 +631,16 @@ export default defineComponent({
 
       if (!response.access_token) {
         this.showPopupGlass = false;
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
+        this.popupReceptionDuplicate = false;
         return;
       }
       this.loading = true;
       this.showTokensGlass = true;
 
       save(response).then(() => {
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
         this.alertSettings = {};
-        this.popupReceptionDuplicate = false;
 
         // after successfully onboarded, wait a few seconds,
         // then call exchange tokens route to force system token to be retrieved.
@@ -564,9 +656,7 @@ export default defineComponent({
         this.setErrorsFromFbCall(error);
         this.loading = false;
         this.showTokensGlass = false;
-        if (this.safePopup) {
-          this.popup = null;
-        }
+        this.setPopup(null);
         this.popupReceptionDuplicate = false;
         this.$forceUpdate();
       });
@@ -587,6 +677,11 @@ export default defineComponent({
           throw new Error('Error!');
         }
         console.log('Onboarding successfull on PrestaShop side.');
+        this.$store.commit('catalog/SET_CATALOG_CONFLICT', {
+          active: !!res.shopsSharingCatalog?.length,
+          shopNames: res.shopsSharingCatalog || [],
+        });
+        this.pixelSharedShopNames = res.shopsSharingPixel || [];
         if (this.$segment) {
           this.$segment.track('[FBK] Onboarding - FBE connected', {
             module: 'ps_facebook',
@@ -618,7 +713,11 @@ export default defineComponent({
         }
         this.loading = false;
         this.showTokensGlass = false;
-        this.psFacebookJustOnboarded = true;
+        if (this.$store.state.catalog.catalogConflict.active) {
+          this.showCatalogConflictModal = true;
+        } else {
+          this.psFacebookJustOnboarded = true;
+        }
       }).catch((error) => {
         console.error('Tokens exchange failure. Please refresh the page, or you will need to onboard again in 1 hour.');
         console.error(error);
@@ -670,10 +769,12 @@ export default defineComponent({
       );
     },
     glassClicked() {
-      if (this.safePopup) {
-        this.safePopup.focus();
+      const safePopup = this.getSafePopup();
+
+      if (safePopup) {
+        safePopup.focus();
       } else {
-        this.popup = this.openPopup();
+        this.setPopup(this.openPopup());
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on black screen', {
@@ -683,8 +784,10 @@ export default defineComponent({
     },
     closePopup(event) {
       event.stopPropagation(); // avoid popup to be focused before close
-      if (this.safePopup) {
-        this.safePopup.close();
+      const safePopup = this.getSafePopup();
+
+      if (safePopup) {
+        safePopup.close();
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on the cross to close the pop-in', {
@@ -698,7 +801,6 @@ export default defineComponent({
         errorButton: error.reason ? 'configuration.facebook.notConnected.connectButton' : 'configuration.messages.reloadButton',
       };
     },
-    md2html: (md) => (new Showdown.Converter()).makeHtml(md),
   },
   watch: {
     contextPsFacebook: {

@@ -26,18 +26,28 @@ use PrestaShop\Module\PrestashopFacebook\Config\Config;
 
 class ShopRepository
 {
-    public function getShopDomainsAndConfiguration()
+    /**
+     * @param int $currentShopId
+     *
+     * @return array
+     */
+    public function getOtherShopsFacebookAssets($currentShopId)
     {
         $sql = new DbQuery();
 
-        $sql->select('su.`id_shop`, `domain`, `domain_ssl`, c.`value` as acces_token_value');
+        $sql->select('s.`id_shop`, s.`name`, cc.`value` as catalog_id, cp.`value` as pixel_id');
 
-        $sql->from('shop_url', 'su');
-        $sql->leftJoin('configuration', 'c', 'su.id_shop = c.id_shop');
+        $sql->from('shop', 's');
+        $sql->leftJoin('configuration', 'cc', 'cc.id_shop = s.id_shop AND cc.name = "' . pSQL(Config::PS_FACEBOOK_CATALOG_ID) . '"');
+        $sql->leftJoin('configuration', 'cp', 'cp.id_shop = s.id_shop AND cp.name = "' . pSQL(Config::PS_PIXEL_ID) . '"');
 
-        $sql->where('c.name LIKE "' . Config::PS_FACEBOOK_USER_ACCESS_TOKEN . '"');
+        $sql->where('s.id_shop != ' . (int) $currentShopId);
+        $sql->where('s.deleted = 0');
+        $sql->orderBy('s.id_shop ASC');
 
-        return Db::getInstance()->executeS($sql);
+        $result = Db::getInstance()->executeS($sql);
+
+        return is_array($result) ? $result : [];
     }
 
     public function getDefaultCategoryShop()
