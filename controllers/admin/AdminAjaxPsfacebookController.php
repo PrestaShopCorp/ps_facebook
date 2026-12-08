@@ -133,6 +133,7 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
                 'success' => true,
                 'contextPsFacebook' => $facebookContext,
                 'shopsSharingCatalog' => $multishopDataProvider->getShopNamesSharingCatalog((int) $this->context->shop->id),
+                'shopsSharingPixel' => $multishopDataProvider->getShopNamesSharingPixel((int) $this->context->shop->id),
             ]), 200
         );
     }

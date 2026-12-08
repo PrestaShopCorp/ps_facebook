@@ -38,14 +38,14 @@
           @chooseAnotherCatalog="onChooseAnotherCatalog"
         />
         <b-alert
-          v-else-if="shopsSharingPixel.length"
+          v-else-if="pixelSharedShopNames.length"
           variant="warning"
           class="m-3"
           show
         >
           <p class="mb-0">
             {{ $t('configuration.messages.pixelSharedWarning', {
-              shopName: shopsSharingPixel.join(', '),
+              shopName: pixelSharedShopNames.join(', '),
             }) }}
           </p>
         </b-alert>
@@ -462,6 +462,7 @@ export default defineComponent({
       showCatalogNotice: false as boolean,
       showCatalogConflictModal: false as boolean,
       previousConflictShopNames: [] as string[],
+      pixelSharedShopNames: [...this.shopsSharingPixel] as string[],
     };
   },
   created() {
@@ -573,6 +574,7 @@ export default defineComponent({
           this.loading = false;
           this.$store.commit('catalog/RESET');
           this.$store.commit('catalog/SET_CATALOG_CONFLICT', {active: false, shopNames: []});
+          this.pixelSharedShopNames = [];
           return true;
         }).catch((error) => {
           console.error(error);
@@ -684,6 +686,7 @@ export default defineComponent({
           active: !!res.shopsSharingCatalog?.length,
           shopNames: res.shopsSharingCatalog || [],
         });
+        this.pixelSharedShopNames = res.shopsSharingPixel || [];
         if (this.$segment) {
           this.$segment.track('[FBK] Onboarding - FBE connected', {
             module: 'ps_facebook',
