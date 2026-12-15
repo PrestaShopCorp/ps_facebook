@@ -30,9 +30,9 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
         $parsed = CheckoutUrlUtility::parseProducts(Tools::getValue('products'));
 
         if ($parsed['hasInvalid']) {
-            $this->errors[] = $this->module->l('Some products could not be found, so they were not added to your cart.', 'checkout');
+            $this->warning[] = $this->module->l('Some products could not be found, so they were not added to your cart.', 'checkout');
         } elseif (empty($parsed['products'])) {
-            $this->errors[] = $this->module->l('No products were sent to your cart. Please choose them again.', 'checkout');
+            $this->warning[] = $this->module->l('No products were sent to your cart. Please choose them again.', 'checkout');
         }
 
         if (!empty($parsed['products'])) {
@@ -85,8 +85,8 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
         $product = new Product($idProduct, false, $this->context->language->id, $this->context->shop->id);
 
         if (!Validate::isLoadedObject($product) || !$product->isAssociatedToShop()) {
-            $this->errors[] = $this->module->l('Some products could not be found, so they were not added to your cart.', 'checkout');
-            $this->errors = array_unique($this->errors);
+            $this->warning[] = $this->module->l('Some products could not be found, so they were not added to your cart.', 'checkout');
+            $this->warning = array_unique($this->warning);
 
             return;
         }
@@ -103,13 +103,13 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
             || !$product->checkAccess((int) $this->context->customer->id)
             || !$isCombinationValid
         ) {
-            $this->errors[] = sprintf($this->module->l('%s is no longer available, so it was not added to your cart.', 'checkout'), $name);
+            $this->warning[] = sprintf($this->module->l('%s is no longer available, so it was not added to your cart.', 'checkout'), $name);
 
             return;
         }
 
         if (!$product->hasAllRequiredCustomizableFields($this->context)) {
-            $this->errors[] = sprintf($this->module->l('%s needs to be personalized first. Open its product page to add it to your cart.', 'checkout'), $name);
+            $this->warning[] = sprintf($this->module->l('%s needs to be personalized first. Open its product page to add it to your cart.', 'checkout'), $name);
 
             return;
         }
@@ -117,9 +117,9 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
         $result = $this->context->cart->updateQty($quantity, $idProduct, $idProductAttribute);
 
         if ($result === -1) {
-            $this->errors[] = sprintf($this->module->l('%s was not added to your cart, because the quantity is below the minimum for this product.', 'checkout'), $name);
+            $this->warning[] = sprintf($this->module->l('%s was not added to your cart, because the quantity is below the minimum for this product.', 'checkout'), $name);
         } elseif (!$result) {
-            $this->errors[] = sprintf($this->module->l('%s is not available in the quantity you chose, so it was not added to your cart.', 'checkout'), $name);
+            $this->warning[] = sprintf($this->module->l('%s is not available in the quantity you chose, so it was not added to your cart.', 'checkout'), $name);
         }
     }
 
@@ -151,14 +151,14 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
 
         $cartRule = new CartRule((int) CartRule::getIdByCode($code));
         if (!CartRule::isFeatureActive() || !Validate::isLoadedObject($cartRule)) {
-            $this->errors[] = $this->trans('This voucher does not exist.', [], 'Shop.Notifications.Error');
+            $this->warning[] = $this->trans('This voucher does not exist.', [], 'Shop.Notifications.Error');
 
             return;
         }
 
         $error = $cartRule->checkValidity($this->context);
         if ($error) {
-            $this->errors[] = $error;
+            $this->warning[] = $error;
 
             return;
         }
