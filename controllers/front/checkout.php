@@ -114,6 +114,7 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
             return;
         }
 
+        /** @var bool|int $result */
         $result = $this->context->cart->updateQty($quantity, $idProduct, $idProductAttribute);
 
         if ($result === -1) {
