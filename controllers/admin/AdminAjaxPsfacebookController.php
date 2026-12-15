@@ -165,7 +165,6 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
         $this->render(
             json_encode([
                 'catalogId' => $catalogId,
-                'catalogName' => $catalogId ? $catalogPreparationHandler->getCatalogName((string) $this->context->shop->name) : null,
             ]),
             200
         );

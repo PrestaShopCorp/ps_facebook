@@ -20,7 +20,7 @@ const openPopupGenerator = (
   closeCallback: Function,
   responseCallback: Function,
   errorCallback?: Function,
-): (catalogId?: string|null) => Window|null => {
+): (catalogId?: Promise<string|null>|null) => Window|null => {
   let popup: Window|null = null;
 
   const listener = (event: MessageEvent): boolean => {
@@ -61,18 +61,24 @@ const openPopupGenerator = (
   window.addEventListener('message', listener);
 
   console.log('openPopup() generated');
-  return (catalogId?: string|null) => {
-    const catalogQuery = catalogId ? `&catalog_id=${encodeURIComponent(catalogId)}` : '';
+  return (catalogId?: Promise<string|null>|null) => {
     const query = `?ebid=${ebid}&jwt=${jwt}&cur=${currency}&tz=${encodeURIComponent(timezone)
     }&locale=${encodeURIComponent(locale)}&corr=${encodeURIComponent(correlationId || v4())
     }&name=${encodeURIComponent(shopName)}&return_to=${encodeURIComponent(returnTo)
-    }&shop_domain=${encodeURIComponent(shopDomain)}${catalogQuery}`;
+    }&shop_domain=${encodeURIComponent(shopDomain)}`;
+    const url = popupDomain + popupPath + query;
     const p = 'scrollbars=no,resizable=no,status=no,location=no,toolbar=no,menubar=no,width=564,height=671';
-    popup = window.open(popupDomain + popupPath + query, 'ps_facebook_fbe_onboarding', p);
-    if (popup) {
-      popup.focus();
+    const openedPopup = window.open(catalogId ? 'about:blank' : url, 'ps_facebook_fbe_onboarding', p);
+    popup = openedPopup;
+    if (openedPopup) {
+      openedPopup.focus();
+      catalogId?.then((id) => {
+        if (!openedPopup.closed) {
+          openedPopup.location.href = id ? `${url}&catalog_id=${encodeURIComponent(id)}` : url;
+        }
+      });
     }
-    return popup;
+    return openedPopup;
   };
 };
 

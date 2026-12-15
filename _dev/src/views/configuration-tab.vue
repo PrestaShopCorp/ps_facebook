@@ -185,9 +185,7 @@
     <modal-catalog-notice
       v-if="showCatalogNotice"
       :shop-names="catalogNoticeShopNames"
-      :preparing="preparingCatalog"
-      :prepared-catalog-name="preparedCatalog.name"
-      @continue="openSetupPopup(preparedCatalog.id)"
+      @continue="openSetupPopup(prepareCatalogForSetup())"
       @hidden="showCatalogNotice = false"
     />
 
@@ -227,7 +225,7 @@ import GettersTypesApp from '@/store/modules/app/getters-types';
 import {RequestState} from '@/store/types';
 import {fetchShop} from '@/lib/api/shopClient';
 
-type OpenPopup = (catalogId?: string|null) => Window|null;
+type OpenPopup = (catalogId?: Promise<string|null>|null) => Window|null;
 
 const generateOpenPopup: () => OpenPopup = window.psFacebookGenerateOpenPopup || (
   (component, popupUrl: string) => {
@@ -450,9 +448,7 @@ export default defineComponent({
       showCatalogConflictModal: false as boolean,
       previousConflictShopNames: [] as string[],
       pixelSharedShopNames: [...this.shopsSharingPixel] as string[],
-      preparingCatalog: false as boolean,
-      preparedCatalog: {id: null, name: null} as {id: string|null, name: string|null},
-      setupCatalogId: null as string|null,
+      setupCatalogId: null as Promise<string|null>|null,
     };
   },
   created() {
@@ -512,28 +508,19 @@ export default defineComponent({
     },
     onFbeOnboardClick() {
       if (this.catalogNoticeShopNames.length) {
-        this.showCatalogSetupNotice();
+        this.showCatalogNotice = true;
         return;
       }
       this.openSetupPopup();
     },
-    showCatalogSetupNotice() {
-      this.showCatalogNotice = true;
-      this.prepareCatalogForSetup();
-    },
-    async prepareCatalogForSetup() {
-      this.preparingCatalog = true;
+    async prepareCatalogForSetup(): Promise<string|null> {
       try {
         const result = await fetchShop('prepareCatalogForSetup');
-        this.preparedCatalog = {
-          id: result?.catalogId || null,
-          name: result?.catalogId ? result.catalogName : null,
-        };
+
+        return result?.catalogId || null;
       } catch (error) {
         console.error(error);
-        this.preparedCatalog = {id: null, name: null};
-      } finally {
-        this.preparingCatalog = false;
+        return null;
       }
     },
     getOpenedPopup(): Window|null {
@@ -544,7 +531,7 @@ export default defineComponent({
     setPopup(popup: Window|null) {
       this.popupHolder.window = popup;
     },
-    openSetupPopup(catalogId: string|null = null) {
+    openSetupPopup(catalogId: Promise<string|null>|null = null) {
       this.popupReceptionDuplicate = false;
       this.setupCatalogId = catalogId;
       this.setPopup(this.openPopup(catalogId));
@@ -565,7 +552,7 @@ export default defineComponent({
       this.previousConflictShopNames = this.catalogConflictShopNames || [];
       this.disconnectFromFacebook().then((disconnected: boolean) => {
         if (disconnected) {
-          this.showCatalogSetupNotice();
+          this.showCatalogNotice = true;
         }
       });
 
