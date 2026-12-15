@@ -509,23 +509,10 @@ export default defineComponent({
       }
       this.openSetupPopup();
     },
-    getSafePopup(): Window|null {
-      // The popup can be unreachable if closed of blocked by CORS policy.
-      // We return it only when it is safe to do so (= allowed by the browser).
-      try {
-        if (!this.popupHolder.window) {
-          return null;
-        }
-        // This should trigger an error in case of CORS.
-        this.popupHolder.window.dispatchEvent(new Event('ping'));
-        return this.popupHolder.window;
-      } catch (error) {
-        console.log('error', error instanceof DOMException);
-        if (error instanceof DOMException) {
-          return null;
-        }
-        throw error;
-      }
+    getOpenedPopup(): Window|null {
+      const popup = this.popupHolder.window;
+
+      return popup && !popup.closed ? popup : null;
     },
     setPopup(popup: Window|null) {
       this.popupHolder.window = popup;
@@ -769,10 +756,10 @@ export default defineComponent({
       );
     },
     glassClicked() {
-      const safePopup = this.getSafePopup();
+      const popup = this.getOpenedPopup();
 
-      if (safePopup) {
-        safePopup.focus();
+      if (popup) {
+        popup.focus();
       } else {
         this.setPopup(this.openPopup());
       }
@@ -784,11 +771,12 @@ export default defineComponent({
     },
     closePopup(event) {
       event.stopPropagation(); // avoid popup to be focused before close
-      const safePopup = this.getSafePopup();
+      const popup = this.getOpenedPopup();
 
-      if (safePopup) {
-        safePopup.close();
+      if (popup) {
+        popup.close();
       }
+      this.onFbeOnboardClosed();
       if (this.$segment) {
         this.$segment.track('[FBK] Click on the cross to close the pop-in', {
           module: 'ps_facebook',
