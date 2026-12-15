@@ -50,6 +50,7 @@ declare global {
       psFacebookRetrieveTokensRoute: string;
       psFacebookDisableMessengerChat: string;
       psFacebookGetChatStatus: string;
+      psFacebookCheckoutUrl?: string;
     }
   //   interface IntrinsicElements {
   //     [elem: string]: any;
