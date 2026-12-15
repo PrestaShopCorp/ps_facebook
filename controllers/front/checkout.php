@@ -91,12 +91,17 @@ class Ps_facebookCheckoutModuleFrontController extends ModuleFrontController
             return;
         }
 
-        $name = Tools::safeOutput(Product::getProductName($idProduct, $idProductAttribute ?: null, $this->context->language->id));
+        $isCombinationValid = $this->isCombinationValid($product, $idProductAttribute);
+        $name = Tools::safeOutput(Product::getProductName(
+            $idProduct,
+            $isCombinationValid && $idProductAttribute ? $idProductAttribute : null,
+            $this->context->language->id
+        ));
 
         if (!$product->active
             || !$product->available_for_order
             || !$product->checkAccess((int) $this->context->customer->id)
-            || !$this->isCombinationValid($product, $idProductAttribute)
+            || !$isCombinationValid
         ) {
             $this->errors[] = sprintf($this->module->l('%s is no longer available, so it was not added to your cart.', 'checkout'), $name);
 
