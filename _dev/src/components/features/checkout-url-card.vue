@@ -1,6 +1,6 @@
 <template>
   <b-card
-    class="mx-3 mb-3"
+    class="checkout-url-card mx-3 mb-3"
     no-body
   >
     <b-card-body class="p-3">

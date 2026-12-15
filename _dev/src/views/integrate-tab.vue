@@ -348,5 +348,11 @@ export default defineComponent({
       border: none !important;
       border-radius: 3px;
     }
+
+    #enabled-features + .checkout-url-card,
+    #available-features + .checkout-url-card,
+    #unavailable-features + .checkout-url-card {
+      margin-top: -31px;
+    }
   }
 </style>
