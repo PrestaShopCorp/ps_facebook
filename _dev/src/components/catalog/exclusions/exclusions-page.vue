@@ -1,6 +1,10 @@
 <template>
-  <div id="catalogExclusions">
-    <b-card class="card m-3">
+  <b-card
+    id="catalogExclusions"
+    no-body
+    class="m-3"
+  >
+    <b-card-body>
       <b-button
         class="float-left mr-3"
         variant="outline-secondary"
@@ -10,28 +14,22 @@
         {{ $t('catalogSummary.backButton') }}
       </b-button>
       <h1>Products excluded from Meta</h1>
-      <p class="mt-4 mb-0">
+      <p class="mt-4">
         Choose what must not be sent to Facebook and Instagram.
         Excluded products stay on sale in your shop.
       </p>
-    </b-card>
 
-    <b-alert
-      :show="justSaved"
-      variant="success"
-      class="m-3"
-      dismissible
-      @dismissed="justSaved = false"
-    >
-      Exclusions saved. Meta will be updated at the next synchronization.
-    </b-alert>
+      <b-alert
+        :show="justSaved"
+        variant="success"
+        dismissible
+        @dismissed="justSaved = false"
+      >
+        Exclusions saved. Meta will be updated at the next synchronization.
+      </b-alert>
 
-    <b-card
-      no-body
-      class="m-3"
-    >
-      <b-card-header>Excluded categories</b-card-header>
-      <b-card-body class="pt-0">
+      <section class="mt-4">
+        <h3>Excluded categories</h3>
         <div class="exclusions-tree">
           <div class="exclusions-tree__actions">
             <b-button
@@ -78,15 +76,10 @@
           Subcategories and products added later are excluded too.
           Only the main category of a product counts.
         </small>
-      </b-card-body>
-    </b-card>
+      </section>
 
-    <b-card
-      no-body
-      class="m-3"
-    >
-      <b-card-header>Products ({{ shown.length }})</b-card-header>
-      <b-card-body class="pt-0">
+      <section class="mt-4">
+        <h3>Products ({{ shown.length }})</h3>
         <b-table-simple responsive>
           <b-thead>
             <b-tr>
@@ -211,26 +204,27 @@
             </b-tr>
           </b-tbody>
         </b-table-simple>
-      </b-card-body>
-      <b-card-footer class="d-flex align-items-center justify-content-between">
-        <b-button
-          variant="outline-secondary"
-          :disabled="!changed"
-          @click="reset"
-        >
-          Cancel
-        </b-button>
-        <span>{{ total }} of {{ all }} products excluded</span>
-        <b-button
-          variant="primary"
-          :disabled="!changed"
-          @click="save"
-        >
-          Save
-        </b-button>
-      </b-card-footer>
-    </b-card>
-  </div>
+      </section>
+    </b-card-body>
+
+    <b-card-footer class="d-flex align-items-center justify-content-between">
+      <b-button
+        variant="outline-secondary"
+        :disabled="!changed"
+        @click="reset"
+      >
+        Cancel
+      </b-button>
+      <span>{{ total }} of {{ all }} products excluded</span>
+      <b-button
+        variant="primary"
+        :disabled="!changed"
+        @click="save"
+      >
+        Save
+      </b-button>
+    </b-card-footer>
+  </b-card>
 </template>
 
 <script lang="ts">
