@@ -53,7 +53,6 @@ class ProductExclusionRepository
             'cl.id_category = c.id_category AND cl.id_lang = ' . (int) $langId . ' AND cl.id_shop = ' . (int) $shopId
         );
         $sql->where('c.nleft >= ' . (int) $root['nleft'] . ' AND c.nright <= ' . (int) $root['nright']);
-        $sql->where('c.active = 1 OR c.id_category = ' . $rootId);
         $sql->orderBy('c.nleft ASC');
 
         $rows = Db::getInstance()->executeS($sql);
@@ -205,7 +204,6 @@ class ProductExclusionRepository
         $sql->select('ps.id_category_default, COUNT(*) AS products');
         $sql->from('product_shop', 'ps');
         $sql->where('ps.id_shop = ' . (int) $shopId);
-        $sql->where('ps.active = 1');
         $sql->groupBy('ps.id_category_default');
 
         $counts = [];
@@ -238,7 +236,6 @@ class ProductExclusionRepository
             'cl',
             'cl.id_category = ps.id_category_default AND cl.id_lang = ' . (int) $langId . ' AND cl.id_shop = ' . (int) $shopId
         );
-        $sql->where('ps.active = 1');
 
         $id = isset($filters['id']) && is_scalar($filters['id']) ? trim((string) $filters['id']) : '';
         if ($id !== '') {
