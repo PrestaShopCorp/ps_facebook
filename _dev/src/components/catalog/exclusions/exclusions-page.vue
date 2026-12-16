@@ -90,7 +90,7 @@
       </section>
 
       <section class="mt-4">
-        <h3>Products ({{ shown.length }})</h3>
+        <h3>Excluded products ({{ total }})</h3>
         <b-table-simple responsive>
           <b-thead>
             <b-tr>
@@ -108,7 +108,6 @@
               <b-th>Name</b-th>
               <b-th>Reference</b-th>
               <b-th>Category</b-th>
-              <b-th>Meta catalog</b-th>
             </b-tr>
             <b-tr class="column-filters">
               <b-td />
@@ -140,29 +139,12 @@
                   aria-label="Search category"
                 />
               </b-td>
-              <b-td>
-                <select
-                  v-model="filters.status"
-                  class="custom-select"
-                  aria-label="Meta catalog"
-                >
-                  <option value="">
-                    All
-                  </option>
-                  <option value="included">
-                    Included
-                  </option>
-                  <option value="excluded">
-                    Excluded
-                  </option>
-                </select>
-              </b-td>
             </b-tr>
           </b-thead>
           <b-tbody>
             <b-tr v-if="!shown.length">
               <b-td
-                colspan="6"
+                colspan="5"
                 class="text-center text-muted"
               >
                 No products found.
@@ -171,6 +153,8 @@
             <b-tr
               v-for="product in shown"
               :key="product.id"
+              :title="by(product.category)
+                ? `Excluded by category ${by(product.category).name}` : null"
             >
               <b-td class="align-middle">
                 <b-form-checkbox
@@ -191,25 +175,6 @@
               </b-td>
               <b-td class="align-middle">
                 {{ categoryName(product.category) }}
-              </b-td>
-              <b-td class="align-middle">
-                <template v-if="isExcluded(product)">
-                  <b-badge variant="warning">
-                    Excluded
-                  </b-badge>
-                  <small
-                    v-if="by(product.category)"
-                    class="text-muted ml-1"
-                  >
-                    by category {{ by(product.category).name }}
-                  </small>
-                </template>
-                <b-badge
-                  v-else
-                  variant="success"
-                >
-                  Included
-                </b-badge>
               </b-td>
             </b-tr>
           </b-tbody>
@@ -275,7 +240,7 @@ export default defineComponent({
       all: products.length,
       closed: [] as number[],
       filters: {
-        id: '', name: '', reference: '', category: '', status: '',
+        id: '', name: '', reference: '', category: '',
       },
       justSaved: false,
       draft: {
@@ -309,14 +274,13 @@ export default defineComponent({
       const has = (value: string, term: string) => value.toLowerCase()
         .includes(term.trim().toLowerCase());
       const {
-        id, name, reference, category, status,
+        id, name, reference, category,
       } = this.filters;
 
       return products.filter((p) => (!id.trim() || `${p.id}` === id.trim())
         && has(p.name, name)
         && has(p.reference, reference)
-        && has(this.categoryName(p.category), category)
-        && (!status || (status === 'excluded') === this.isExcluded(p)));
+        && has(this.categoryName(p.category), category));
     },
   },
   methods: {
