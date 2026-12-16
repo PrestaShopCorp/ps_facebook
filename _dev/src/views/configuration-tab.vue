@@ -763,7 +763,9 @@ export default defineComponent({
       this.showTokensGlass = false;
     },
     onShopSelected(shopSelected) {
-      window.location.href = shopSelected.url;
+      const url = new URL(window.location.href);
+      url.searchParams.set('setShopContext', `s-${shopSelected.id}`);
+      window.location.href = url.toString();
     },
     onFbeUnlinkRequest() {
       this.$bvModal.show(
