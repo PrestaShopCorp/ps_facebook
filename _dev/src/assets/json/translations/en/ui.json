@@ -417,6 +417,8 @@
     "categoriesTitle": "Excluded categories",
     "expand": "Expand",
     "collapse": "Collapse",
+    "expandCategory": "Expand {name}",
+    "collapseCategory": "Collapse {name}",
     "allCategories": "All categories",
     "categoryHelp": "A ticked category also excludes products added to it later.",
     "productsTitle": "Excluded products ({count})",

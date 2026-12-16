@@ -72,7 +72,9 @@
               type="button"
               class="exclusions-tree__toggle"
               :aria-expanded="`${!closed.includes(category.id)}`"
-              :aria-label="category.name"
+              :aria-label="$t(closed.includes(category.id)
+                ? 'catalogExclusions.expandCategory'
+                : 'catalogExclusions.collapseCategory', {name: category.name})"
               @click="toggleBranch(category.id)"
             >
               <i class="material-icons">
@@ -240,9 +242,11 @@
       class="exclusions__footer"
     >
       <b-alert
+        ref="saveErrorBar"
         :show="!!saveError"
         variant="danger"
         dismissible
+        tabindex="-1"
         class="mb-3"
         @dismissed="saveError = ''"
       >
@@ -256,10 +260,13 @@
         >
           {{ $t('catalogExclusions.cancel') }}
         </b-button>
-        <span role="status">
+        <span
+          role="status"
+          class="exclusions__status"
+        >
           <span
             v-if="justSaved"
-            class="text-success mr-2"
+            class="exclusions__saved text-success"
           >{{ $t('catalogExclusions.saved') }}</span>
           {{ $t('catalogExclusions.excludedCount', {count: total, all}) }}
           <b-button
@@ -273,11 +280,19 @@
           </b-button>
         </span>
         <b-button
+          ref="saveButton"
           variant="primary"
-          :disabled="!changed || busy"
+          class="exclusions__save"
+          :class="{disabled: !canSave}"
+          :aria-disabled="`${!canSave}`"
+          :aria-busy="`${saving}`"
           @click="save"
         >
-          {{ $t('catalogExclusions.save') }}
+          <span :class="{invisible: saving}">{{ $t('catalogExclusions.save') }}</span>
+          <span
+            v-if="saving"
+            class="spinner"
+          />
         </b-button>
       </div>
     </b-card-footer>
@@ -285,7 +300,7 @@
 </template>
 
 <script lang="ts">
-import {defineComponent, markRaw} from 'vue';
+import Vue, {defineComponent, markRaw} from 'vue';
 import {debounce} from 'debounce';
 import {fetchShop} from '@/lib/api/shopClient';
 import {
@@ -382,6 +397,9 @@ export default defineComponent({
         this.draft,
         (id) => (knownProducts ? productCategories.get(id) : undefined),
       );
+    },
+    canSave(): boolean {
+      return this.changed && !this.busy;
     },
     busy(): boolean {
       return this.saving || this.pending > 0;
@@ -585,8 +603,17 @@ export default defineComponent({
         );
       });
     },
-    clearAll(): Promise<void> {
-      return this.change(async () => ({categoryIds: [], productIds: []}));
+    async clearAll(): Promise<void> {
+      this.focusSave();
+      await this.change(async () => ({categoryIds: [], productIds: []}));
+    },
+    focusSaveError(): void {
+      this.$nextTick(() => {
+        ((this.$refs.saveErrorBar as Vue | undefined)?.$el as HTMLElement | undefined)?.focus();
+      });
+    },
+    focusSave(): void {
+      ((this.$refs.saveButton as Vue | undefined)?.$el as HTMLElement | undefined)?.focus();
     },
     isExcluded(product: ExclusionProduct): boolean {
       return this.covered.has(product.categoryId) || this.excludedProducts.has(product.id);
@@ -605,9 +632,13 @@ export default defineComponent({
       this.draft = copy(this.saved);
     },
     async save(): Promise<void> {
+      if (!this.canSave) {
+        return;
+      }
       this.justSaved = false;
       if (Math.max(this.draft.categoryIds.length, this.draft.productIds.length) > maxExclusions) {
         this.saveError = 'catalogExclusions.tooManyError';
+        this.focusSaveError();
         return;
       }
       this.saving = true;
@@ -626,9 +657,11 @@ export default defineComponent({
         this.reset();
         this.justSaved = true;
         this.loadProducts();
+        this.focusSave();
       } catch (error) {
         console.error(error);
         this.saveError = 'catalogExclusions.saveError';
+        this.focusSaveError();
       } finally {
         this.saving = false;
       }

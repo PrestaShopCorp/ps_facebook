@@ -77,8 +77,33 @@
     background-color: $white;
   }
 
+  &__status {
+    position: relative;
+  }
+
+  &__saved {
+    position: absolute;
+    right: 100%;
+    margin-right: .5rem;
+    white-space: nowrap;
+  }
+
+  &__save {
+    position: relative;
+
+    > .spinner {
+      position: absolute;
+      top: calc(50% - .6rem);
+      left: calc(50% - .6rem);
+      width: 1.2rem !important;
+      height: 1.2rem !important;
+    }
+  }
+
   .custom-control-input:focus-visible ~ .custom-control-label::before,
-  .exclusions-tree__toggle:focus-visible {
+  .exclusions-tree__toggle:focus-visible,
+  .exclusions-tree__actions .btn:focus-visible,
+  .column-filters .form-control:focus-visible {
     outline: 2px solid $primary;
     outline-offset: 2px;
   }
