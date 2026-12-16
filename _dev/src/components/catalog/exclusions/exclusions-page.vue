@@ -15,15 +15,41 @@
           {{ $t('catalogSummary.backButton') }}
         </b-button>
         <h1 class="mb-0">
-          Products excluded from Meta
+          {{ $t('catalogExclusions.title') }}
         </h1>
       </div>
       <p class="exclusions__block">
-        Choose what must not be sent to Facebook and Instagram.
+        {{ $t('catalogExclusions.intro') }}
       </p>
 
-      <section class="exclusions__block">
-        <h3>Excluded categories</h3>
+      <div
+        v-if="loading"
+        class="exclusions__block text-center"
+      >
+        <div class="spinner" />
+      </div>
+
+      <b-alert
+        v-else-if="loadError"
+        show
+        variant="danger"
+        class="exclusions__block d-flex align-items-center justify-content-between"
+      >
+        {{ $t('catalogExclusions.loadError') }}
+        <b-button
+          variant="outline-secondary"
+          class="ml-3"
+          @click="load"
+        >
+          {{ $t('catalogExclusions.retry') }}
+        </b-button>
+      </b-alert>
+
+      <section
+        v-if="ready"
+        class="exclusions__block"
+      >
+        <h3>{{ $t('catalogExclusions.categoriesTitle') }}</h3>
         <div class="exclusions-tree">
           <div class="exclusions-tree__actions">
             <b-button
@@ -32,7 +58,7 @@
               @click="toggleAll"
             >
               <i class="material-icons">{{ closed.length ? 'expand_more' : 'expand_less' }}</i>
-              {{ closed.length ? 'Expand' : 'Collapse' }}
+              {{ $t(closed.length ? 'catalogExclusions.expand' : 'catalogExclusions.collapse') }}
             </b-button>
           </div>
           <div
@@ -58,7 +84,7 @@
               class="exclusions-tree__toggle"
             />
             <b-form-checkbox
-              :checked="!!by(category.id)"
+              :checked="covered.has(category.id)"
               :indeterminate="isPartial(category.id)"
               @change="toggleCategory(category.id, $event)"
             >
@@ -67,12 +93,23 @@
           </div>
         </div>
         <small class="exclusions__help d-block text-muted">
-          A ticked category also excludes products added to it later.
+          {{ $t('catalogExclusions.categoryHelp') }}
         </small>
       </section>
 
-      <section class="exclusions__block">
-        <h3>Excluded products ({{ total }})</h3>
+      <section
+        v-if="ready"
+        class="exclusions__block"
+      >
+        <h3>{{ $t('catalogExclusions.productsTitle', {count: total}) }}</h3>
+        <b-alert
+          :show="!!actionError"
+          variant="danger"
+          dismissible
+          @dismissed="actionError = false"
+        >
+          {{ $t('catalogExclusions.actionError') }}
+        </b-alert>
         <b-table-simple responsive>
           <b-thead>
             <b-tr>
@@ -83,63 +120,87 @@
                   :disabled="!shown.length"
                   @change="toggleShown"
                 >
-                  Exclude all
+                  {{ $t('catalogExclusions.excludeAll') }}
                 </b-form-checkbox>
               </b-th>
-              <b-th>ID</b-th>
-              <b-th>Name</b-th>
-              <b-th>Reference</b-th>
-              <b-th>Category</b-th>
+              <b-th>{{ $t('catalogExclusions.id') }}</b-th>
+              <b-th>{{ $t('catalogExclusions.name') }}</b-th>
+              <b-th>{{ $t('catalogExclusions.reference') }}</b-th>
+              <b-th>{{ $t('catalogExclusions.category') }}</b-th>
             </b-tr>
             <b-tr class="column-filters">
               <b-td />
               <b-td class="exclusions__id-column">
                 <b-form-input
                   v-model="filters.id"
-                  placeholder="ID"
-                  aria-label="Search ID"
+                  :placeholder="$t('catalogExclusions.id')"
+                  :aria-label="$t('catalogExclusions.searchId')"
                 />
               </b-td>
               <b-td>
                 <b-form-input
                   v-model="filters.name"
-                  placeholder="Search name"
-                  aria-label="Search name"
+                  :placeholder="$t('catalogExclusions.searchName')"
+                  :aria-label="$t('catalogExclusions.searchName')"
                 />
               </b-td>
               <b-td>
                 <b-form-input
                   v-model="filters.reference"
-                  placeholder="Search reference"
-                  aria-label="Search reference"
+                  :placeholder="$t('catalogExclusions.searchReference')"
+                  :aria-label="$t('catalogExclusions.searchReference')"
                 />
               </b-td>
               <b-td>
                 <b-form-input
                   v-model="filters.category"
-                  placeholder="Search category"
-                  aria-label="Search category"
+                  :placeholder="$t('catalogExclusions.searchCategory')"
+                  :aria-label="$t('catalogExclusions.searchCategory')"
                 />
               </b-td>
             </b-tr>
           </b-thead>
-          <b-tbody>
-            <b-tr v-if="!shown.length">
+          <b-tbody :class="{'exclusions__rows--loading': productsLoading}">
+            <b-tr v-if="productsError">
+              <b-td
+                colspan="5"
+                class="text-center"
+              >
+                {{ $t('catalogExclusions.productsError') }}
+                <b-button
+                  variant="link"
+                  class="p-0 ml-2"
+                  @click="loadProducts"
+                >
+                  {{ $t('catalogExclusions.retry') }}
+                </b-button>
+              </b-td>
+            </b-tr>
+            <b-tr v-else-if="productsLoading && !shown.length">
+              <b-td
+                colspan="5"
+                class="text-center"
+              >
+                <div class="spinner" />
+              </b-td>
+            </b-tr>
+            <b-tr v-else-if="!shown.length">
               <b-td
                 colspan="5"
                 class="text-center text-muted"
               >
-                No products found.
+                {{ $t('catalogExclusions.noProducts') }}
               </b-td>
             </b-tr>
             <b-tr
               v-for="product in shown"
+              v-else
               :key="product.id"
             >
               <b-td class="align-middle">
                 <b-form-checkbox
                   :checked="isExcluded(product)"
-                  :aria-label="`Exclude ${product.name}`"
+                  :aria-label="$t('catalogExclusions.excludeProduct', {name: product.name})"
                   @change="toggleProducts([product.id], $event)"
                 />
               </b-td>
@@ -153,149 +214,369 @@
                 {{ product.reference }}
               </b-td>
               <b-td class="align-middle">
-                {{ categoryName(product.category) }}
+                {{ product.category }}
               </b-td>
             </b-tr>
           </b-tbody>
         </b-table-simple>
+        <b-pagination
+          v-if="productsTotal > perPage"
+          v-model="page"
+          :total-rows="productsTotal"
+          :per-page="perPage"
+          align="center"
+          class="mt-3 mb-0"
+        />
       </section>
     </b-card-body>
 
-    <b-card-footer class="exclusions__footer d-flex align-items-center justify-content-between">
-      <b-button
-        variant="outline-secondary"
-        :disabled="!changed"
-        @click="reset"
+    <b-card-footer
+      v-if="ready"
+      class="exclusions__footer"
+    >
+      <b-alert
+        :show="saveError"
+        variant="danger"
+        dismissible
+        class="mb-3"
+        @dismissed="saveError = false"
       >
-        Cancel
-      </b-button>
-      <span role="status">
-        <span
-          v-if="justSaved"
-          class="text-success mr-2"
-        >Saved.</span>
-        {{ total }} of {{ all }} products excluded
+        {{ $t('catalogExclusions.saveError') }}
+      </b-alert>
+      <div class="d-flex align-items-center justify-content-between">
         <b-button
-          v-if="draft.categories.length || draft.products.length"
-          variant="link"
-          class="p-0 ml-2"
-          @click="clearAll"
+          variant="outline-secondary"
+          :disabled="!changed || busy"
+          @click="reset"
         >
-          Clear all
+          {{ $t('catalogExclusions.cancel') }}
         </b-button>
-      </span>
-      <b-button
-        variant="primary"
-        :disabled="!changed"
-        @click="save"
-      >
-        Save
-      </b-button>
+        <span role="status">
+          <span
+            v-if="justSaved"
+            class="text-success mr-2"
+          >{{ $t('catalogExclusions.saved') }}</span>
+          {{ $t('catalogExclusions.excludedCount', {count: total, all}) }}
+          <b-button
+            v-if="draft.categoryIds.length || draft.productIds.length"
+            variant="link"
+            class="p-0 ml-2"
+            :disabled="busy"
+            @click="clearAll"
+          >
+            {{ $t('catalogExclusions.clearAll') }}
+          </b-button>
+        </span>
+        <b-button
+          variant="primary"
+          :disabled="!changed || busy"
+          @click="save"
+        >
+          {{ $t('catalogExclusions.save') }}
+        </b-button>
+      </div>
     </b-card-footer>
   </b-card>
 </template>
 
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, markRaw} from 'vue';
+import {debounce} from 'debounce';
+import {fetchShop} from '@/lib/api/shopClient';
 import {
-  categories, countExcluded, excludingCategory, Exclusions, isInside, products, ROOT, saved,
-  setCategory, setProducts, ShopCategory, ShopProduct,
-} from './mock';
+  CategoryIndex, countExcluded, coveredCategories, ExclusionProduct, Exclusions, indexCategories,
+  partialCategories, productCount, setCategory, setProducts, ShopCategory,
+} from './selection';
 
 type TreeLine = ShopCategory & {depth: number; count: number; hasChildren: boolean};
 
-const buildTree = (parent: number, depth = 0): TreeLine[] => categories
-  .filter((c) => c.parent === parent)
-  .flatMap((c) => [
+type Filters = {id: string; name: string; reference: string; category: string};
+
+const emptyFilters = (): Filters => ({
+  id: '', name: '', reference: '', category: '',
+});
+
+const copy = (state: Exclusions): Exclusions => ({
+  categoryIds: [...state.categoryIds],
+  productIds: [...state.productIds],
+});
+
+const buildTree = (index: CategoryIndex, id: number, depth = 0): TreeLine[] => {
+  const category = index.byId.get(id);
+
+  if (!category) {
+    return [];
+  }
+  const children = index.children.get(id) ?? [];
+
+  return [
     {
-      ...c,
+      ...category,
       depth,
-      count: countExcluded([c.id], []),
-      hasChildren: categories.some((child) => child.parent === c.id),
+      count: productCount(index, id),
+      hasChildren: !!children.length,
     },
-    ...buildTree(c.id, depth + 1),
-  ]);
+    ...children.flatMap((child) => buildTree(index, child, depth + 1)),
+  ];
+};
 
 export default defineComponent({
   name: 'ExclusionsPage',
   data() {
     return {
-      tree: buildTree(1),
-      all: products.length,
+      loading: true,
+      loadError: false,
+      ready: false,
+      index: markRaw(indexCategories([])) as CategoryIndex,
+      tree: [] as TreeLine[],
       closed: [] as number[],
-      filters: {
-        id: '', name: '', reference: '', category: '',
-      },
+      filters: emptyFilters(),
+      appliedFilters: emptyFilters(),
+      shown: [] as ExclusionProduct[],
+      page: 1,
+      perPage: 50,
+      productsTotal: 0,
+      productsLoading: false,
+      productsError: false,
+      productsRequest: 0,
+      productCategories: markRaw(new Map<number, number>()),
+      categoryProducts: markRaw(new Map<number, number[]>()),
+      knownProducts: 0,
+      pending: 0,
+      queue: Promise.resolve() as Promise<void>,
+      actionError: false,
+      saving: false,
+      saveError: false,
       justSaved: false,
-      draft: {
-        categories: [...saved.categories],
-        products: [...saved.products],
-      } as Exclusions,
+      saved: {categoryIds: [], productIds: []} as Exclusions,
+      draft: {categoryIds: [], productIds: []} as Exclusions,
+      debouncedApplyFilters: undefined as undefined | ReturnType<typeof debounce>,
     };
   },
   computed: {
+    all(): number {
+      return this.ready ? productCount(this.index, this.index.root) : 0;
+    },
     total(): number {
-      return countExcluded(this.draft.categories, this.draft.products);
+      return countExcluded(this.index, this.draft);
+    },
+    covered(): Set<number> {
+      return coveredCategories(this.index, this.draft.categoryIds);
+    },
+    excludedProducts(): Set<number> {
+      return new Set(this.draft.productIds);
+    },
+    partial(): Set<number> {
+      const {knownProducts, productCategories} = this;
+
+      return partialCategories(
+        this.index,
+        this.draft,
+        (id) => (knownProducts ? productCategories.get(id) : undefined),
+      );
+    },
+    busy(): boolean {
+      return this.saving || this.pending > 0;
     },
     changed(): boolean {
-      const key = (v) => JSON.stringify([[...v.categories].sort(), [...v.products].sort()]);
+      const key = (v: Exclusions) => JSON.stringify([
+        [...v.categoryIds].sort(), [...v.productIds].sort(),
+      ]);
 
-      return key(this.draft) !== key(saved);
+      return key(this.draft) !== key(this.saved);
     },
     filtered(): boolean {
-      return Object.values(this.filters).some((term) => !!term.trim());
+      return Object.values(this.appliedFilters).some((term) => !!term.trim());
     },
     allShown(): boolean {
       return !!this.shown.length && this.shown.every(this.isExcluded);
     },
     visibleTree(): TreeLine[] {
-      return this.tree.filter((c) => !excludingCategory(c.parent, this.closed));
-    },
-    shown(): ShopProduct[] {
-      const has = (value: string, term: string) => value.toLowerCase()
-        .includes(term.trim().toLowerCase());
-      const {
-        id, name, reference, category,
-      } = this.filters;
+      const hidden = new Set<number>();
 
-      return products.filter((p) => (!id.trim() || `${p.id}` === id.trim())
-        && has(p.name, name)
-        && has(p.reference, reference)
-        && has(this.categoryName(p.category), category));
+      this.closed.forEach((id) => coveredCategories(this.index, [id])
+        .forEach((c) => c !== id && hidden.add(c)));
+      return this.tree.filter((c) => !hidden.has(c.id));
     },
   },
+  watch: {
+    filters: {
+      deep: true,
+      handler() {
+        this.debouncedApplyFilters?.();
+      },
+    },
+    page() {
+      this.loadProducts();
+    },
+  },
+  created() {
+    this.debouncedApplyFilters = debounce(this.applyFilters, 300);
+  },
+  mounted() {
+    this.load();
+  },
+  beforeDestroy() {
+    this.debouncedApplyFilters?.clear();
+  },
   methods: {
-    by(category: number): ShopCategory | undefined {
-      return excludingCategory(category, this.draft.categories);
+    categoryOf(productId: number): number | undefined {
+      return this.productCategories.get(productId);
     },
-    isPartial(id: number): boolean {
-      return !this.by(id) && (this.draft.categories.some((c) => isInside(c, id))
-        || products.some((p) => this.draft.products.includes(p.id) && isInside(p.category, id)));
+    remember(products: ExclusionProduct[]): void {
+      products.forEach((p) => this.productCategories.set(p.id, p.categoryId));
+      this.knownProducts = this.productCategories.size;
     },
-    toggleCategory(id: number, excluded: boolean): void {
-      this.justSaved = false;
-      this.draft = setCategory(this.draft, id, excluded);
-    },
-    toggleProducts(ids: number[], excluded: boolean): void {
-      this.justSaved = false;
-      this.draft = setProducts(this.draft, ids, excluded);
-    },
-    toggleShown(excluded: boolean): void {
-      if (this.filtered) {
-        this.toggleProducts(this.shown.map((p) => p.id), excluded);
-      } else {
-        this.toggleCategory(ROOT, excluded);
+    async load(): Promise<void> {
+      this.loading = true;
+      this.loadError = false;
+      try {
+        const [categories, saved] = await Promise.all([
+          fetchShop('GetExclusionCategories'),
+          fetchShop('GetProductExclusions'),
+        ]);
+        const index = indexCategories(categories as ShopCategory[]);
+
+        this.index = markRaw(index);
+        this.tree = buildTree(index, index.root).map((line) => (line.id === index.root
+          ? {...line, name: this.$t('catalogExclusions.allCategories') as string}
+          : line));
+        this.saved = copy(saved as Exclusions);
+        await this.resolveCategories(this.saved.productIds);
+        this.draft = copy(this.saved);
+        this.ready = true;
+        this.page = 1;
+        this.loadProducts();
+      } catch (error) {
+        console.error(error);
+        this.loadError = true;
+      } finally {
+        this.loading = false;
       }
     },
-    clearAll(): void {
+    async loadProducts(): Promise<void> {
+      this.productsRequest += 1;
+      const request = this.productsRequest;
+
+      this.productsLoading = true;
+      this.productsError = false;
+      try {
+        const {total, products} = await fetchShop('GetExclusionProducts', {
+          page: this.page,
+          filters: this.appliedFilters,
+          excluded: this.saved,
+        });
+
+        if (request !== this.productsRequest) {
+          return;
+        }
+        this.remember(products);
+        this.shown = products;
+        this.productsTotal = total;
+      } catch (error) {
+        if (request !== this.productsRequest) {
+          return;
+        }
+        console.error(error);
+        this.shown = [];
+        this.productsError = true;
+      } finally {
+        if (request === this.productsRequest) {
+          this.productsLoading = false;
+        }
+      }
+    },
+    applyFilters(): void {
+      this.appliedFilters = {...this.filters};
+      if (this.page === 1) {
+        this.loadProducts();
+      } else {
+        this.page = 1;
+      }
+    },
+    async resolveCategories(ids: number[]): Promise<void> {
+      const missing = new Set(ids.filter((id) => !this.productCategories.has(id)));
+      const lookup = async (page: number): Promise<void> => {
+        const {total, products} = await fetchShop('GetExclusionProducts', {
+          page,
+          filters: emptyFilters(),
+          excluded: {categoryIds: [], productIds: Array.from(missing)},
+        });
+        const found = (products as ExclusionProduct[]).filter((p) => missing.has(p.id));
+
+        this.remember(found);
+        found.forEach((p) => missing.delete(p.id));
+        if (missing.size && found.length === products.length && page * this.perPage < total) {
+          await lookup(page + 1);
+        }
+      };
+
+      if (missing.size) {
+        await lookup(1);
+      }
+    },
+    async loadCategoryProductIds(categoryId: number): Promise<number[]> {
+      const known = this.categoryProducts.get(categoryId);
+
+      if (known) {
+        return known;
+      }
+      const {ids} = await fetchShop('GetExclusionProductIds', {categoryId});
+
+      this.categoryProducts.set(categoryId, ids);
+      (ids as number[]).forEach((id) => this.productCategories.set(id, categoryId));
+      this.knownProducts = this.productCategories.size;
+      return ids;
+    },
+    change(update: (state: Exclusions) => Promise<Exclusions>): Promise<void> {
       this.justSaved = false;
-      this.draft = {categories: [], products: []};
+      this.pending += 1;
+      this.queue = this.queue.then(async () => {
+        try {
+          this.draft = await update(this.draft);
+          this.actionError = false;
+        } catch (error) {
+          console.error(error);
+          this.actionError = true;
+        } finally {
+          this.pending -= 1;
+        }
+      });
+      return this.queue;
     },
-    isExcluded(product: ShopProduct): boolean {
-      return !!this.by(product.category) || this.draft.products.includes(product.id);
+    isPartial(id: number): boolean {
+      return !this.covered.has(id) && this.partial.has(id);
     },
-    categoryName(id: number): string {
-      return categories.find((c) => c.id === id)?.name ?? '';
+    toggleCategory(id: number, excluded: boolean): Promise<void> {
+      return this.change((state) => setCategory(
+        this.index, state, id, excluded, this.categoryOf, this.loadCategoryProductIds,
+      ));
+    },
+    toggleProducts(ids: number[], excluded: boolean): Promise<void> {
+      return this.change((state) => setProducts(
+        this.index, state, ids, excluded, this.categoryOf, this.loadCategoryProductIds,
+      ));
+    },
+    toggleShown(excluded: boolean): Promise<void> {
+      if (!this.filtered) {
+        return this.toggleCategory(this.index.root, excluded);
+      }
+      const filters = {...this.appliedFilters};
+
+      return this.change(async (state) => {
+        const {ids} = await fetchShop('GetExclusionProductIds', {filters});
+
+        await this.resolveCategories(ids);
+        return setProducts(
+          this.index, state, ids, excluded, this.categoryOf, this.loadCategoryProductIds,
+        );
+      });
+    },
+    clearAll(): Promise<void> {
+      return this.change(async () => ({categoryIds: [], productIds: []}));
+    },
+    isExcluded(product: ExclusionProduct): boolean {
+      return this.covered.has(product.categoryId) || this.excludedProducts.has(product.id);
     },
     toggleBranch(id: number): void {
       this.closed = this.closed.includes(id)
@@ -308,13 +589,30 @@ export default defineComponent({
         : this.tree.filter((c) => c.hasChildren && c.depth).map((c) => c.id);
     },
     reset(): void {
-      this.draft = {categories: [...saved.categories], products: [...saved.products]};
+      this.draft = copy(this.saved);
     },
-    save(): void {
-      saved.categories = [...this.draft.categories];
-      saved.products = [...this.draft.products];
-      this.reset();
-      this.justSaved = true;
+    async save(): Promise<void> {
+      this.saving = true;
+      this.saveError = false;
+      this.justSaved = false;
+      try {
+        await this.queue;
+        const response = await fetchShop('SaveProductExclusions', copy(this.draft));
+
+        if (!response.success) {
+          throw new Error(response.message);
+        }
+        this.saved = copy({categoryIds: response.categoryIds, productIds: response.productIds});
+        await this.resolveCategories(this.saved.productIds);
+        this.reset();
+        this.justSaved = true;
+        this.loadProducts();
+      } catch (error) {
+        console.error(error);
+        this.saveError = true;
+      } finally {
+        this.saving = false;
+      }
     },
   },
 });

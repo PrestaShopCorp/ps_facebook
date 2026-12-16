@@ -4,25 +4,24 @@
     class="catalogSummary__card"
   >
     <b-card-header class="d-flex align-items-start">
-      <div>Products excluded from Meta</div>
+      <div>{{ $t('catalogExclusions.title') }}</div>
       <b-button
         :variant="total ? 'outline-primary' : 'primary'"
         class="ml-auto text-nowrap"
         :disabled="!active"
         @click="$router.push({name: 'catalogExclusions'})"
       >
-        {{ total ? 'Manage exclusions' : 'Exclude products' }}
+        {{ $t(total ? 'catalogExclusions.manageButton' : 'catalogExclusions.excludeButton') }}
       </b-button>
     </b-card-header>
     <b-card-body>
       <div class="ps_gs-fz-16">
-        Keep products that break Meta's policies out of your Meta catalog.
-        They stay on sale in your shop.
+        {{ $t('catalogExclusions.summaryIntro') }}
         <div
           v-if="total"
           class="mt-2 font-weight-600"
         >
-          {{ total }} of {{ all }} products excluded
+          {{ $t('catalogExclusions.excludedCount', {count: total, all}) }}
         </div>
       </div>
     </b-card-body>
@@ -31,7 +30,10 @@
 
 <script lang="ts">
 import {defineComponent} from 'vue';
-import {countExcluded, products, saved} from '../exclusions/mock';
+import {fetchShop} from '@/lib/api/shopClient';
+import {
+  countExcluded, Exclusions, indexCategories, productCount, ShopCategory,
+} from '../exclusions/selection';
 
 export default defineComponent({
   name: 'ExcludedProducts',
@@ -39,11 +41,36 @@ export default defineComponent({
     active: {type: Boolean, required: true},
   },
   data() {
-    return {saved, all: products.length};
+    return {
+      total: 0,
+      all: 0,
+    };
   },
-  computed: {
-    total(): number {
-      return countExcluded(this.saved.categories, this.saved.products);
+  watch: {
+    active: {
+      immediate: true,
+      handler(active: boolean) {
+        if (active) {
+          this.load();
+        }
+      },
+    },
+  },
+  methods: {
+    async load(): Promise<void> {
+      try {
+        const [categories, saved] = await Promise.all([
+          fetchShop('GetExclusionCategories'),
+          fetchShop('GetProductExclusions'),
+        ]);
+        const index = indexCategories(categories as ShopCategory[]);
+
+        this.total = countExcluded(index, saved as Exclusions);
+        this.all = productCount(index, index.root);
+      } catch (error) {
+        console.error(error);
+        this.total = 0;
+      }
     },
   },
 });

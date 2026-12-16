@@ -65,6 +65,10 @@
     width: 6rem;
   }
 
+  &__rows--loading {
+    opacity: .5;
+  }
+
   .card-footer.exclusions__footer {
     position: sticky;
     bottom: 0;
