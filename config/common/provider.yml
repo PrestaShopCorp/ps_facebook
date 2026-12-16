@@ -85,3 +85,10 @@ services:
     public: true
     arguments:
       - '@PrestaShop\Module\PrestashopFacebook\Provider\PrevalidationScanCacheProvider'
+
+  PrestaShop\Module\PrestashopFacebook\Provider\ProductExclusionProvider:
+    class: PrestaShop\Module\PrestashopFacebook\Provider\ProductExclusionProvider
+    public: true
+    arguments:
+      - '@PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter'
+      - '@PrestaShop\Module\PrestashopFacebook\Factory\PsApiClientFactory'

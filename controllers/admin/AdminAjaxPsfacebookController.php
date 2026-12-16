@@ -43,9 +43,11 @@ use PrestaShop\Module\PrestashopFacebook\Provider\GoogleCategoryProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\GoogleCategoryProviderInterface;
 use PrestaShop\Module\PrestashopFacebook\Provider\MultishopDataProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\PrevalidationScanDataProvider;
+use PrestaShop\Module\PrestashopFacebook\Provider\ProductExclusionProvider;
 use PrestaShop\Module\PrestashopFacebook\Provider\ProductSyncReportProvider;
 use PrestaShop\Module\PrestashopFacebook\Repository\GoogleCategoryRepository;
 use PrestaShop\Module\PrestashopFacebook\Repository\ModuleRepository;
+use PrestaShop\Module\PrestashopFacebook\Repository\ProductExclusionRepository;
 use PrestaShop\PrestaShop\Core\Addon\Module\ModuleManagerBuilder;
 
 class AdminAjaxPsfacebookController extends ModuleAdminController
@@ -637,6 +639,100 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
         );
     }
 
+    public function displayAjaxGetProductExclusions()
+    {
+        /** @var ProductExclusionProvider $productExclusionProvider */
+        $productExclusionProvider = $this->module->getService(ProductExclusionProvider::class);
+
+        $this->renderProductExclusions($productExclusionProvider->get());
+    }
+
+    public function displayAjaxSaveProductExclusions()
+    {
+        $inputs = json_decode(Tools::file_get_contents('php://input'), true);
+
+        /** @var ProductExclusionProvider $productExclusionProvider */
+        $productExclusionProvider = $this->module->getService(ProductExclusionProvider::class);
+
+        $this->renderProductExclusions($productExclusionProvider->save(
+            ProductExclusionProvider::normalizeIds(isset($inputs['categoryIds']) ? $inputs['categoryIds'] : []),
+            ProductExclusionProvider::normalizeIds(isset($inputs['productIds']) ? $inputs['productIds'] : [])
+        ));
+    }
+
+    public function displayAjaxGetExclusionCategories()
+    {
+        /** @var ProductExclusionRepository $productExclusionRepository */
+        $productExclusionRepository = $this->module->getService(ProductExclusionRepository::class);
+
+        $this->render(
+            json_encode(
+                $productExclusionRepository->getCategories(
+                    (int) $this->context->shop->id,
+                    (int) $this->context->language->id
+                )
+            ),
+            200
+        );
+    }
+
+    public function displayAjaxGetExclusionProducts()
+    {
+        $inputs = json_decode(Tools::file_get_contents('php://input'), true);
+
+        $page = isset($inputs['page']) ? max(1, (int) $inputs['page']) : 1;
+        $filters = isset($inputs['filters']) && is_array($inputs['filters']) ? $inputs['filters'] : [];
+        $excluded = isset($inputs['excluded']) && is_array($inputs['excluded']) ? $inputs['excluded'] : [];
+        $excluded = [
+            'categoryIds' => ProductExclusionProvider::normalizeIds(isset($excluded['categoryIds']) ? $excluded['categoryIds'] : []),
+            'productIds' => ProductExclusionProvider::normalizeIds(isset($excluded['productIds']) ? $excluded['productIds'] : []),
+        ];
+
+        $shopId = (int) $this->context->shop->id;
+        $langId = (int) $this->context->language->id;
+        /** @var ProductExclusionRepository $productExclusionRepository */
+        $productExclusionRepository = $this->module->getService(ProductExclusionRepository::class);
+
+        $this->render(
+            json_encode(
+                [
+                    'total' => $productExclusionRepository->countProducts($shopId, $langId, $filters),
+                    'products' => $productExclusionRepository->getProducts($shopId, $langId, $page, $filters, $excluded),
+                ]
+            ),
+            200
+        );
+    }
+
+    public function displayAjaxGetExclusionProductIds()
+    {
+        $inputs = json_decode(Tools::file_get_contents('php://input'), true);
+
+        $filters = isset($inputs['filters']) && is_array($inputs['filters']) ? $inputs['filters'] : [];
+        $categoryId = isset($inputs['categoryId']) ? (int) $inputs['categoryId'] : null;
+        $productIds = isset($inputs['productIds']) ? ProductExclusionProvider::normalizeIds($inputs['productIds']) : null;
+
+        /** @var ProductExclusionRepository $productExclusionRepository */
+        $productExclusionRepository = $this->module->getService(ProductExclusionRepository::class);
+        $categories = $productExclusionRepository->getProductMainCategories(
+            (int) $this->context->shop->id,
+            (int) $this->context->language->id,
+            $filters,
+            $categoryId,
+            $productIds
+        );
+
+        $this->render(
+            json_encode(
+                [
+                    'ids' => array_keys($categories),
+                    'categories' => (object) $categories,
+                ]
+            ),
+            200
+        );
+    }
+
     /****************
      * HELP CONTENT *
      ****************/
@@ -901,6 +997,27 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
             ]),
             200
         );
+    }
+
+    /**
+     * @param array $result
+     */
+    private function renderProductExclusions(array $result)
+    {
+        if (!$result['success']) {
+            $this->errorHandler->handle(
+                new FacebookProductSyncException(
+                    $result['message'],
+                    FacebookProductSyncException::FACEBOOK_PRODUCT_SYNC
+                ),
+                500,
+                false
+            );
+
+            $this->render(json_encode($result), 500);
+        }
+
+        $this->render(json_encode($result), 200);
     }
 
     /**

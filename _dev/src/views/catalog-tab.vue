@@ -24,6 +24,7 @@
     <catalog-summary v-if="$route.name === CatalogTabPages.summary" />
     <catalog-category-matching-edit v-if="$route.name === CatalogTabPages.categoryMatchingEdit" />
     <catalog-category-matching-view v-if="$route.name === CatalogTabPages.categoryMatchingView" />
+    <exclusions-page v-if="$route.name === CatalogTabPages.catalogExclusions" />
     <catalog-report-details
       v-if="
         $route.name === CatalogTabPages.nonCompliantProductsReport ||
@@ -41,6 +42,7 @@ import CatalogTabPages from '@/components/catalog/pages';
 import CatalogSummary from '@/components/catalog/catalog-summary.vue';
 import CatalogCategoryMatchingEdit from '@/components/catalog/category-matching-edit.vue';
 import CatalogCategoryMatchingView from '@/components/catalog/category-matching-view.vue';
+import ExclusionsPage from '@/components/catalog/exclusions/exclusions-page.vue';
 import CatalogReportDetails from '@/components/catalog/report-details.vue';
 
 export default defineComponent({
@@ -50,6 +52,7 @@ export default defineComponent({
     CatalogCategoryMatchingEdit,
     CatalogCategoryMatchingView,
     CatalogReportDetails,
+    ExclusionsPage,
   },
   data() {
     return {

@@ -22,3 +22,7 @@ services:
     public: true
     arguments:
       - '@PrestaShop\PsAccountsInstaller\Installer\Facade\PsAccounts'
+
+  PrestaShop\Module\PrestashopFacebook\Repository\ProductExclusionRepository:
+    class: PrestaShop\Module\PrestashopFacebook\Repository\ProductExclusionRepository
+    public: true

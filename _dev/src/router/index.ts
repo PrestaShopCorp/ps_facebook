@@ -75,6 +75,12 @@ const routes: RouteConfig[] = [
         beforeEnter: billingNavigationGuard,
       },
       {
+        path: 'exclusions',
+        name: CatalogTabPages.catalogExclusions,
+        component: CatalogTab,
+        beforeEnter: billingNavigationGuard,
+      },
+      {
         path: 'reporting/verification',
         name: CatalogTabPages.nonCompliantProductsReport,
         component: CatalogTab,
