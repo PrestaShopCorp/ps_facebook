@@ -2,33 +2,28 @@
   <b-card
     id="catalogExclusions"
     no-body
-    class="m-3"
+    class="exclusions m-3"
   >
     <b-card-body>
-      <b-button
-        class="float-left mr-3"
-        variant="outline-secondary"
-        @click="$router.push({name: 'Catalog'})"
-      >
-        <i class="material-icons material-icons-round">keyboard_backspace</i>
-        {{ $t('catalogSummary.backButton') }}
-      </b-button>
-      <h1>Products excluded from Meta</h1>
-      <p class="mt-4">
+      <div class="d-flex align-items-center">
+        <b-button
+          class="mr-3"
+          variant="outline-secondary"
+          @click="$router.push({name: 'Catalog'})"
+        >
+          <i class="material-icons material-icons-round">keyboard_backspace</i>
+          {{ $t('catalogSummary.backButton') }}
+        </b-button>
+        <h1 class="mb-0">
+          Products excluded from Meta
+        </h1>
+      </div>
+      <p class="exclusions__block">
         Choose what must not be sent to Facebook and Instagram.
         Excluded products stay on sale in your shop.
       </p>
 
-      <b-alert
-        :show="justSaved"
-        variant="success"
-        dismissible
-        @dismissed="justSaved = false"
-      >
-        Exclusions saved. Meta will be updated at the next synchronization.
-      </b-alert>
-
-      <section class="mt-4">
+      <section class="exclusions__block">
         <h3>Excluded categories</h3>
         <div class="exclusions-tree">
           <div class="exclusions-tree__actions">
@@ -83,18 +78,18 @@
             </b-form-checkbox>
           </div>
         </div>
-        <small class="form-text text-muted">
+        <small class="exclusions__help d-block text-muted">
           Subcategories and products added later are excluded too.
           Only the main category of a product counts.
         </small>
       </section>
 
-      <section class="mt-4">
+      <section class="exclusions__block">
         <h3>Excluded products ({{ total }})</h3>
         <b-table-simple responsive>
           <b-thead>
             <b-tr>
-              <b-th>
+              <b-th class="exclusions__check-column">
                 <b-form-checkbox
                   :checked="allShown"
                   :indeterminate="!allShown && shown.some(isExcluded)"
@@ -111,7 +106,7 @@
             </b-tr>
             <b-tr class="column-filters">
               <b-td />
-              <b-td class="exclusions-filter-id">
+              <b-td class="exclusions__id-column">
                 <b-form-input
                   v-model="filters.id"
                   placeholder="ID"
@@ -182,7 +177,7 @@
       </section>
     </b-card-body>
 
-    <b-card-footer class="d-flex align-items-center justify-content-between">
+    <b-card-footer class="exclusions__footer d-flex align-items-center justify-content-between">
       <b-button
         variant="outline-secondary"
         :disabled="!changed"
@@ -190,7 +185,11 @@
       >
         Cancel
       </b-button>
-      <span>
+      <span role="status">
+        <span
+          v-if="justSaved"
+          class="text-success mr-2"
+        >Saved.</span>
         {{ total }} of {{ all }} products excluded
         <b-button
           v-if="draft.categories.length || draft.products.length"

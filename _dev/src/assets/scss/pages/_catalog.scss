@@ -6,12 +6,12 @@
 }
 
 .exclusions-tree {
-  padding: 0.625rem;
+  padding: 12px;
   border: 1px solid $primary-400;
 
   &__actions {
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.625rem;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
     border-bottom: 1px solid $primary-400;
   }
 
@@ -24,15 +24,58 @@
   &__toggle {
     display: inline-flex;
     flex-shrink: 0;
-    width: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
     padding: 0;
-    margin-right: 0.25rem;
     color: $secondary;
     background: none;
     border: 0;
   }
 }
 
-.exclusions-filter-id {
-  width: 6rem;
+.exclusions {
+  > .card-body {
+    padding: 24px;
+  }
+
+  &__block {
+    margin: 24px 0 0;
+
+    h3 {
+      margin-bottom: 12px;
+    }
+
+    .table-responsive,
+    .table {
+      margin-bottom: 0;
+    }
+  }
+
+  &__help {
+    margin-top: 12px;
+  }
+
+  &__check-column {
+    width: 9rem;
+  }
+
+  &__id-column {
+    width: 6rem;
+  }
+
+  .card-footer.exclusions__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 12px 24px;
+    background-color: $white;
+  }
+
+  .custom-control-input:focus-visible ~ .custom-control-label::before,
+  .exclusions-tree__toggle:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
 }
