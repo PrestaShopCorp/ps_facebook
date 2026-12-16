@@ -36,7 +36,13 @@
     "messages": {
       "success": "PrestaShop Social with Facebook & Instagram is now activated!",
       "reloadButton": "Reload",
-      "shopInConflictError": "You are already connected to Facebook from another shop. At the moment, PrestaShop Social with Facebook & Instagram can only be configured on one shop. You must log out of your first shop to connect this one.",
+      "catalogInConflictError": "This catalog is already used by shop {shopName}. Products from both shops would overwrite each other on Facebook. Reconnect this shop and create a new catalog for it.",
+      "pixelSharedWarning": "This pixel is also used by shop {shopName}. Events from both shops will be mixed. Use a separate pixel for each shop.",
+      "catalogConflictSteps": {
+        "disconnect": "Click \"Choose another catalog\". Only this shop is signed out of Facebook. Other shops stay connected.",
+        "continue": "Click \"Continue to Facebook\" and sign in again.",
+        "pickCatalog": "On the \"Confirm settings\" screen, click Catalog and choose Create new (or another catalog)."
+      },
       "unknownOnboardingError": "An unknown error occurred during onboarding process. Please reload and try again.",
       "AccountsUpgradeNeededWarning": "The version of the module PrestaShop Account running on this shop (v{currentVersion}) is older than the minimum required v{requiredVersion}.\n\nYou may use PrestaShop Social with Facebook & Instagram but some features (i.e product synchronization) won't be available until you upgrade PrestaShop Account.",
       "AccountsUpgradeButton": "Upgrade PrestaShop Accounts",
@@ -148,6 +154,15 @@
         "title": "You’ve set up Facebook on your store.",
         "nextStep": "One last step: synchronize your product catalog with Facebook",
         "remainingSteps": "What will happen?"
+      },
+      "catalogNotice": {
+        "title": "Use a separate catalog for this shop",
+        "otherShops": "Shop {shopName} is already connected to a Facebook catalog. Each shop needs its own catalog, otherwise products from both shops overwrite each other.",
+        "prefill": "Facebook will pre-fill the catalog of shop {shopName}. On the \"Confirm settings\" screen, click Catalog and choose Create new (or another catalog)."
+      },
+      "catalogConflict": {
+        "title": "This shop uses the same catalog as another shop",
+        "description": "You picked the same catalog as shop {shopName}. Products from both shops would overwrite each other on Facebook, so product synchronization stays off for this shop."
       }
     },
     "catalogBanner": {
@@ -399,6 +414,8 @@
     "synchronizeCatalog": "Synchronize catalog",
     "pauseSyncOfCatalog": "Pause catalog synchronization",
     "cancel": "Cancel",
+    "continueToFacebook": "Continue to Facebook",
+    "chooseAnotherCatalog": "Choose another catalog",
     "ok": "Ok",
     "modalConfirm": "Yes, confirm",
     "learnMore": "Learn more",

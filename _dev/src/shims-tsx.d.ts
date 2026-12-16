@@ -30,6 +30,10 @@ declare global {
       i18nSettings: any;
 
       psFacebookRouteToShopApi?: string;
+      psAccountShopInConflict?: boolean;
+      psFacebookShopsSharingCatalog?: string[];
+      psFacebookShopsSharingPixel?: string[];
+      psFacebookOtherShopsWithCatalog?: string[];
       psFacebookProductsUrl?: string;
       psCloudSyncVersionCheck: ModuleCheck;
 

@@ -36,7 +36,6 @@
     "messages": {
       "success": "¡PrestaShop Social with Facebook & Instagram ya está activado!",
       "reloadButton": "Recargar",
-      "shopInConflictError": "Ya te has conectado a Facebook desde otra tienda. En este momento, PrestaShop Social with Facebook & Instagram solo se puede configurar en una tienda. Debes salir de tu primera tienda para conectarte con esta.",
       "unknownOnboardingError": "Se ha producido un error desconocido durante el proceso de incorporación. Recarga la página y vuelve a intentarlo.",
       "AccountsUpgradeNeededWarning": "La versión del módulo PrestaShop Account que se ejecuta en esta tienda (v{currentVersion}) es anterior a la mínima requerida v{requiredVersion}.\n\nPuedes utilizar PrestaShop Social with Facebook & Instagram, pero algunas funciones (como la sincronización de productos) no estarán disponibles hasta que actualices PrestaShop Account.",
       "AccountsUpgradeButton": "Actualizar PrestaShop Account",
