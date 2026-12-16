@@ -606,14 +606,21 @@ export default defineComponent({
     async clearAll(): Promise<void> {
       this.focusSave();
       await this.change(async () => ({categoryIds: [], productIds: []}));
+      this.focusSave();
     },
-    focusSaveError(): void {
+    focusRef(name: string): void {
       this.$nextTick(() => {
-        ((this.$refs.saveErrorBar as Vue | undefined)?.$el as HTMLElement | undefined)?.focus();
+        const target = this.$refs[name] as Vue | HTMLElement | undefined;
+        const element = target instanceof HTMLElement ? target : target?.$el;
+
+        (element as HTMLElement | undefined)?.focus();
       });
     },
+    focusSaveError(): void {
+      this.focusRef('saveErrorBar');
+    },
     focusSave(): void {
-      ((this.$refs.saveButton as Vue | undefined)?.$el as HTMLElement | undefined)?.focus();
+      this.focusRef('saveButton');
     },
     isExcluded(product: ExclusionProduct): boolean {
       return this.covered.has(product.categoryId) || this.excludedProducts.has(product.id);
