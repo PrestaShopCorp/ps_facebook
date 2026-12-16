@@ -22,7 +22,7 @@
         v-for="shop in group.shops"
         :key="shop.id"
         href="#"
-        @click="event(shop)"
+        @click.prevent="event(shop)"
         class="list-group-item maxw-sm-420"
       >
         {{ $t('multiShopSelector.configure') }} <b>{{ shop.name }}</b>
