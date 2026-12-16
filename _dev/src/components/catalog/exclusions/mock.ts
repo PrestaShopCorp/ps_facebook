@@ -5,7 +5,12 @@ export interface ShopProduct {
   id: number; name: string; reference: string; category: number;
 }
 
+export interface Exclusions { categories: number[]; products: number[] }
+
+export const ROOT = 2;
+
 export const categories: ShopCategory[] = [
+  {id: ROOT, parent: 1, name: 'All categories'},
   {id: 3, parent: 2, name: 'Clothes'},
   {id: 4, parent: 3, name: 'Men'},
   {id: 5, parent: 3, name: 'Women'},
@@ -49,3 +54,61 @@ export const excludingCategory = (id: number, excluded: number[]): ShopCategory 
 
 export const countExcluded = (cats: number[], prods: number[]): number => products
   .filter((p) => prods.includes(p.id) || excludingCategory(p.category, cats)).length;
+
+export const isInside = (id: number, parent: number): boolean => !!excludingCategory(id, [parent]);
+
+const split = (state: Exclusions, id: number): Exclusions => ({
+  categories: [
+    ...state.categories.filter((c) => c !== id),
+    ...categories.filter((c) => c.parent === id).map((c) => c.id),
+  ],
+  products: [
+    ...state.products,
+    ...products.filter((p) => p.category === id).map((p) => p.id),
+  ],
+});
+
+export const setCategory = (state: Exclusions, id: number, excluded: boolean): Exclusions => {
+  let next = state;
+  let owner = excludingCategory(id, next.categories);
+
+  if (excluded && owner) {
+    return state;
+  }
+  while (owner && owner.id !== id) {
+    next = split(next, owner.id);
+    owner = excludingCategory(id, next.categories);
+  }
+  const inside = products.filter((p) => isInside(p.category, id)).map((p) => p.id);
+
+  return {
+    categories: [
+      ...next.categories.filter((c) => !isInside(c, id)),
+      ...(excluded ? [id] : []),
+    ],
+    products: next.products.filter((p) => !inside.includes(p)),
+  };
+};
+
+export const setProducts = (state: Exclusions, ids: number[], excluded: boolean): Exclusions => {
+  let next = state;
+  const targets = products.filter((p) => ids.includes(p.id));
+
+  if (excluded) {
+    const added = targets
+      .filter((p) => !excludingCategory(p.category, next.categories)
+        && !next.products.includes(p.id))
+      .map((p) => p.id);
+
+    return {...next, products: [...next.products, ...added]};
+  }
+  targets.forEach((p) => {
+    let owner = excludingCategory(p.category, next.categories);
+
+    while (owner) {
+      next = split(next, owner.id);
+      owner = excludingCategory(p.category, next.categories);
+    }
+  });
+  return {...next, products: next.products.filter((p) => !ids.includes(p))};
+};

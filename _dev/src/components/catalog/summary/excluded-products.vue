@@ -23,8 +23,6 @@
           class="mt-2 font-weight-600"
         >
           {{ total }} of {{ all }} products excluded
-          (categories: {{ saved.categories.length }},
-          single products: {{ saved.products.length }})
         </div>
       </div>
     </b-card-body>
