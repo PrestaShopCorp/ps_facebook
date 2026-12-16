@@ -68,9 +68,6 @@
         </div>
         <small class="exclusions__help d-block text-muted">
           A ticked category also excludes products added to it later.
-          A dash means only products or subcategories inside it are excluded,
-          not the category itself.
-          Only the main category of a product counts.
         </small>
       </section>
 
