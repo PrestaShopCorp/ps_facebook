@@ -2,7 +2,7 @@ import Vue from 'vue';
 
 export interface ShopCategory { id: number; parent: number; name: string }
 export interface ShopProduct {
-  id: number; name: string; reference: string; category: number; image: number;
+  id: number; name: string; reference: string; category: number;
 }
 
 export const categories: ShopCategory[] = [
@@ -16,17 +16,17 @@ export const categories: ShopCategory[] = [
 ];
 
 export const products: ShopProduct[] = [
-  [1, 'Hummingbird printed t-shirt', 'demo_1', 4, 1],
-  [2, 'Hummingbird printed sweater', 'demo_3', 5, 21],
-  [3, 'The best is yet to come\' Framed poster', 'demo_6', 9, 3],
-  [4, 'The adventure begins Framed poster', 'demo_5', 9, 4],
-  [5, 'Today is a good day Framed poster', 'demo_7', 9, 5],
-  [6, 'Mug The best is yet to come', 'demo_11', 8, 6],
-  [7, 'Mug The adventure begins', 'demo_12', 8, 7],
-  [20, 'DE Shop Only Mug', 'DE-MUG-1', 8, 24],
-  [21, 'DE Shop Only Poster', 'DE-POSTER-1', 9, 25],
-].map(([id, name, reference, category, image]) => ({
-  id, name, reference, category, image,
+  [1, 'Hummingbird printed t-shirt', 'demo_1', 4],
+  [2, 'Hummingbird printed sweater', 'demo_3', 5],
+  [3, 'The best is yet to come\' Framed poster', 'demo_6', 9],
+  [4, 'The adventure begins Framed poster', 'demo_5', 9],
+  [5, 'Today is a good day Framed poster', 'demo_7', 9],
+  [6, 'Mug The best is yet to come', 'demo_11', 8],
+  [7, 'Mug The adventure begins', 'demo_12', 8],
+  [20, 'DE Shop Only Mug', 'DE-MUG-1', 8],
+  [21, 'DE Shop Only Poster', 'DE-POSTER-1', 9],
+].map(([id, name, reference, category]) => ({
+  id, name, reference, category,
 } as ShopProduct));
 
 export const saved = Vue.observable({

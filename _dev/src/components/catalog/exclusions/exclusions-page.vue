@@ -41,11 +41,21 @@
               {{ closed.length ? 'Expand' : 'Collapse' }}
             </b-button>
           </div>
+          <div class="exclusions-tree__item">
+            <span class="exclusions-tree__toggle" />
+            <b-form-checkbox
+              :checked="allCategories"
+              :indeterminate="!allCategories && !!draft.categories.length"
+              @change="toggleAllCategories"
+            >
+              All categories
+            </b-form-checkbox>
+          </div>
           <div
             v-for="category in visibleTree"
             :key="category.id"
             class="exclusions-tree__item"
-            :style="{paddingLeft: `${category.depth * 1.5}rem`}"
+            :style="{paddingLeft: `${(category.depth + 1) * 1.5}rem`}"
           >
             <button
               v-if="category.hasChildren"
@@ -66,6 +76,7 @@
             <b-form-checkbox
               :checked="!!by(category.id)"
               :disabled="!!by(category.parent)"
+              :indeterminate="hasExcludedChild(category.id)"
               @change="toggle('categories', category.id)"
             >
               {{ category.name }} ({{ category.count }})
@@ -83,9 +94,17 @@
         <b-table-simple responsive>
           <b-thead>
             <b-tr>
-              <b-th>Exclude</b-th>
+              <b-th>
+                <b-form-checkbox
+                  :checked="allShown"
+                  :indeterminate="!allShown && shown.some(isExcluded)"
+                  :disabled="!selectable.length"
+                  @change="toggleShown"
+                >
+                  Exclude all
+                </b-form-checkbox>
+              </b-th>
               <b-th>ID</b-th>
-              <b-th>Image</b-th>
               <b-th>Name</b-th>
               <b-th>Reference</b-th>
               <b-th>Category</b-th>
@@ -100,7 +119,6 @@
                   aria-label="Search ID"
                 />
               </b-td>
-              <b-td />
               <b-td>
                 <b-form-input
                   v-model="filters.name"
@@ -144,7 +162,7 @@
           <b-tbody>
             <b-tr v-if="!shown.length">
               <b-td
-                colspan="7"
+                colspan="6"
                 class="text-center text-muted"
               >
                 No products found.
@@ -164,14 +182,6 @@
               </b-td>
               <b-td class="align-middle">
                 {{ product.id }}
-              </b-td>
-              <b-td class="align-middle">
-                <img
-                  :src="`/${product.image}-small_default/product.jpg`"
-                  alt=""
-                  width="30"
-                  height="30"
-                >
               </b-td>
               <b-td class="align-middle">
                 {{ product.name }}
@@ -215,7 +225,17 @@
       >
         Cancel
       </b-button>
-      <span>{{ total }} of {{ all }} products excluded</span>
+      <span>
+        {{ total }} of {{ all }} products excluded
+        <b-button
+          v-if="draft.categories.length || draft.products.length"
+          variant="link"
+          class="p-0 ml-2"
+          @click="clearAll"
+        >
+          Clear all
+        </b-button>
+      </span>
       <b-button
         variant="primary"
         :disabled="!changed"
@@ -273,6 +293,15 @@ export default defineComponent({
 
       return key(this.draft) !== key(saved);
     },
+    allCategories(): boolean {
+      return this.tree.every((c) => !!this.by(c.id));
+    },
+    selectable(): ShopProduct[] {
+      return this.shown.filter((p) => !this.by(p.category));
+    },
+    allShown(): boolean {
+      return !!this.shown.length && this.shown.every(this.isExcluded);
+    },
     visibleTree(): TreeLine[] {
       return this.tree.filter((c) => !excludingCategory(c.parent, this.closed));
     },
@@ -294,6 +323,28 @@ export default defineComponent({
     by(category: number): ShopCategory | undefined {
       return excludingCategory(category, this.draft.categories);
     },
+    isInside(id: number, parent: number): boolean {
+      return id !== parent && !!excludingCategory(id, [parent]);
+    },
+    hasExcludedChild(id: number): boolean {
+      return !this.by(id) && this.draft.categories.some((c) => this.isInside(c, id));
+    },
+    toggleAllCategories(checked: boolean): void {
+      this.justSaved = false;
+      this.draft.categories = checked
+        ? this.tree.filter((c) => c.depth === 0).map((c) => c.id)
+        : [];
+    },
+    toggleShown(checked: boolean): void {
+      this.justSaved = false;
+      const ids = this.selectable.map((p) => p.id);
+      const others = this.draft.products.filter((id) => !ids.includes(id));
+      this.draft.products = checked ? [...others, ...ids] : others;
+    },
+    clearAll(): void {
+      this.justSaved = false;
+      this.draft = {categories: [], products: []};
+    },
     isExcluded(product: ShopProduct): boolean {
       return !!this.by(product.category) || this.draft.products.includes(product.id);
     },
@@ -314,7 +365,7 @@ export default defineComponent({
       this.justSaved = false;
       this.draft[list] = this.draft[list].includes(id)
         ? this.draft[list].filter((i) => i !== id)
-        : [...this.draft[list], id];
+        : [...this.draft[list].filter((i) => list !== 'categories' || !this.isInside(i, id)), id];
     },
     reset(): void {
       this.draft = {categories: [...saved.categories], products: [...saved.products]};
