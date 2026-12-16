@@ -34,7 +34,7 @@
           <div class="exclusions-tree__actions">
             <b-button
               variant="link"
-              class="p-0"
+              class="p-0 text-body font-weight-normal"
               @click="toggleAll"
             >
               <i class="material-icons">{{ closed.length ? 'expand_more' : 'expand_less' }}</i>
