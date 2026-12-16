@@ -176,6 +176,13 @@ class AdminPsfacebookModuleController extends ModuleAdminController
                 $this->module->name,
                 'apiHealthCheck'
             ),
+            'psFacebookCheckoutUrl' => $this->context->link->getModuleLink(
+                $this->module->name,
+                'checkout',
+                [],
+                null,
+                (int) Configuration::get('PS_LANG_DEFAULT')
+            ),
             'psFacebookRouteToShopApi' => $this->context->link->getAdminLink('AdminAjaxPsfacebook'),
             'psFacebookPixelActivationRoute' => $this->context->link->getAdminLink(
                 'AdminAjaxPsfacebook',

@@ -94,6 +94,11 @@
         </feature-list>
       </div>
 
+      <checkout-url-card
+        v-if="checkoutUrl"
+        :checkout-url="checkoutUrl"
+      />
+
       <card-survey />
     </div>
   </div>
@@ -110,6 +115,7 @@ import LoadingPageSpinner from '@/components/spinner/loading-page-spinner.vue';
 import AvailableFeature from '../components/features/available-feature.vue';
 import UnavailableFeature from '../components/features/unavailable-feature.vue';
 import SuccessAlert from '../components/features/success-alert.vue';
+import CheckoutUrlCard from '../components/features/checkout-url-card.vue';
 import CardSurvey from '@/components/survey/card-survey.vue';
 import MessengerChatDeprecated from '@/components/configuration/messenger-chat-deprecated.vue';
 
@@ -119,6 +125,7 @@ export default defineComponent({
     BAlert,
     BButton,
     CardSurvey,
+    CheckoutUrlCard,
     EnabledFeature,
     FeatureList,
     LoadingPageSpinner,
@@ -148,6 +155,11 @@ export default defineComponent({
       type: String,
       required: false,
       default: () => window.shopUrl || null,
+    },
+    checkoutUrl: {
+      type: String,
+      required: false,
+      default: () => window.psFacebookCheckoutUrl || null,
     },
     isModuleEnabled: {
       type: Boolean,
@@ -335,6 +347,12 @@ export default defineComponent({
     div.card:not(.survey) {
       border: none !important;
       border-radius: 3px;
+    }
+
+    #enabled-features + .checkout-url-card,
+    #available-features + .checkout-url-card,
+    #unavailable-features + .checkout-url-card {
+      margin-top: -31px;
     }
   }
 </style>

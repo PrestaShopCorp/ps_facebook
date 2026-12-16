@@ -362,6 +362,15 @@
     },
     "error": {
       "failedToUpdateFeature": "Failed to update facebook feature."
+    },
+    "checkoutUrl": {
+      "title": "Checkout URL for your Facebook and Instagram shop",
+      "description": "Shoppers who check out on Facebook or Instagram land in your store with their cart already filled.",
+      "label": "Checkout URL",
+      "copyButton": "Copy",
+      "copied": "Copied",
+      "instructions": "Paste it in Commerce Manager under Settings > Shop details > Checkout URL.",
+      "openCommerceManager": "Open Commerce Manager"
     }
   },
   "survey": {
