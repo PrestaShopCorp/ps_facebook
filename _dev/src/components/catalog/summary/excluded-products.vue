@@ -64,8 +64,15 @@ export default defineComponent({
           fetchShop('GetProductExclusions'),
         ]);
         const index = indexCategories(categories as ShopCategory[]);
+        const {categoryIds, productIds} = saved as Exclusions;
+        const known = productIds.length
+          ? (await fetchShop('GetExclusionProductIds', {productIds})).categories
+          : {};
 
-        this.total = countExcluded(index, saved as Exclusions);
+        this.total = countExcluded(index, {
+          categoryIds,
+          productIds: productIds.filter((id) => `${id}` in known),
+        });
         this.all = productCount(index, index.root);
       } catch (error) {
         console.error(error);

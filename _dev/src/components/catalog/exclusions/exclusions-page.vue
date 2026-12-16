@@ -441,8 +441,7 @@ export default defineComponent({
         this.tree = buildTree(index, index.root).map((line) => (line.id === index.root
           ? {...line, name: this.$t('catalogExclusions.allCategories') as string}
           : line));
-        this.saved = copy(saved as Exclusions);
-        await this.resolveCategories(this.saved.productIds);
+        this.saved = await this.withKnownProducts(saved as Exclusions);
         this.draft = copy(this.saved);
         this.ready = true;
         this.page = 1;
@@ -494,26 +493,24 @@ export default defineComponent({
         this.page = 1;
       }
     },
-    async resolveCategories(ids: number[]): Promise<void> {
-      const missing = new Set(ids.filter((id) => !this.productCategories.has(id)));
-      const lookup = async (page: number): Promise<void> => {
-        const {total, products} = await fetchShop('GetExclusionProducts', {
-          page,
-          filters: emptyFilters(),
-          excluded: {categoryIds: [], productIds: Array.from(missing)},
-        });
-        const found = (products as ExclusionProduct[]).filter((p) => missing.has(p.id));
+    rememberCategories(categories: {[productId: string]: number}): void {
+      Object.entries(categories).forEach(([id, category]) => {
+        this.productCategories.set(Number(id), category);
+      });
+      this.knownProducts = this.productCategories.size;
+    },
+    async withKnownProducts(state: Exclusions): Promise<Exclusions> {
+      const missing = state.productIds.filter((id) => !this.productCategories.has(id));
 
-        this.remember(found);
-        found.forEach((p) => missing.delete(p.id));
-        if (missing.size && found.length === products.length && page * this.perPage < total) {
-          await lookup(page + 1);
-        }
-      };
+      if (missing.length) {
+        const {categories} = await fetchShop('GetExclusionProductIds', {productIds: missing});
 
-      if (missing.size) {
-        await lookup(1);
+        this.rememberCategories(categories);
       }
+      return {
+        categoryIds: [...state.categoryIds],
+        productIds: state.productIds.filter((id) => this.productCategories.has(id)),
+      };
     },
     async loadCategoryProductIds(categoryId: number): Promise<number[]> {
       const known = this.categoryProducts.get(categoryId);
@@ -521,11 +518,10 @@ export default defineComponent({
       if (known) {
         return known;
       }
-      const {ids} = await fetchShop('GetExclusionProductIds', {categoryId});
+      const {ids, categories} = await fetchShop('GetExclusionProductIds', {categoryId});
 
       this.categoryProducts.set(categoryId, ids);
-      (ids as number[]).forEach((id) => this.productCategories.set(id, categoryId));
-      this.knownProducts = this.productCategories.size;
+      this.rememberCategories(categories);
       return ids;
     },
     change(update: (state: Exclusions) => Promise<Exclusions>): Promise<void> {
@@ -564,9 +560,9 @@ export default defineComponent({
       const filters = {...this.appliedFilters};
 
       return this.change(async (state) => {
-        const {ids} = await fetchShop('GetExclusionProductIds', {filters});
+        const {ids, categories} = await fetchShop('GetExclusionProductIds', {filters});
 
-        await this.resolveCategories(ids);
+        this.rememberCategories(categories);
         return setProducts(
           this.index, state, ids, excluded, this.categoryOf, this.loadCategoryProductIds,
         );
@@ -602,8 +598,10 @@ export default defineComponent({
         if (!response.success) {
           throw new Error(response.message);
         }
-        this.saved = copy({categoryIds: response.categoryIds, productIds: response.productIds});
-        await this.resolveCategories(this.saved.productIds);
+        this.saved = await this.withKnownProducts({
+          categoryIds: response.categoryIds,
+          productIds: response.productIds,
+        });
         this.reset();
         this.justSaved = true;
         this.loadProducts();
