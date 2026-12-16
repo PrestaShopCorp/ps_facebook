@@ -4,3 +4,35 @@
     background-color: $white;
   }
 }
+
+.exclusions-tree {
+  padding: 0.625rem;
+  border: 1px solid $primary-400;
+
+  &__actions {
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.625rem;
+    border-bottom: 1px solid $primary-400;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    min-height: 2rem;
+  }
+
+  &__toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 1.5rem;
+    padding: 0;
+    margin-right: 0.25rem;
+    color: $secondary;
+    background: none;
+    border: 0;
+  }
+}
+
+.exclusions-filter-id {
+  width: 6rem;
+}
