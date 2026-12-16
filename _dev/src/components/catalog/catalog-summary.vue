@@ -29,6 +29,11 @@
       class="m-3"
     />
 
+    <excluded-products
+      :active="GET_CATALOG_PAGE_ENABLED"
+      class="m-3"
+    />
+
     <category-matching
       :matching-progress="GET_CATEGORY_MATCHING_SUMMARY"
       :active="GET_CATALOG_PAGE_ENABLED"
@@ -46,6 +51,7 @@ import LoadingPageSpinner from '@/components/spinner/loading-page-spinner.vue';
 import CatalogTabPages from '@/components/catalog/pages';
 import ExportCatalog from '@/components/catalog/summary/export-catalog.vue';
 import CategoryMatching from '@/components/catalog/summary/category-matching.vue';
+import ExcludedProducts from '@/components/catalog/summary/excluded-products.vue';
 import CardSurvey from '@/components/survey/card-survey.vue';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
@@ -62,6 +68,7 @@ export default defineComponent({
     BannerCatalogSharing,
     CardSurvey,
     CategoryMatching,
+    ExcludedProducts,
     ExportCatalog,
     LoadingPageSpinner,
   },
