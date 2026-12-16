@@ -57,6 +57,7 @@ services:
     public: true
     arguments:
       - '@PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter'
+      - '@PrestaShop\Module\PrestashopFacebook\Repository\PromotionSyncStateRepository'
       - '@PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository'
       - '@PrestaShop\Module\PrestashopFacebook\Adapter\EventBusAdapter'
       - '@=service("ps_facebook.shop").id'

@@ -23,6 +23,7 @@ namespace PrestaShop\Module\PrestashopFacebook\Handler;
 use PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter;
 use PrestaShop\Module\PrestashopFacebook\Adapter\EventBusAdapter;
 use PrestaShop\Module\PrestashopFacebook\Config\Config;
+use PrestaShop\Module\PrestashopFacebook\Repository\PromotionSyncStateRepository;
 use PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository;
 
 class PromotionSyncHandler
@@ -30,13 +31,20 @@ class PromotionSyncHandler
     public const CHECK_INTERVAL = 1800;
     public const PENDING_BATCH_INTERVAL = 60;
     public const FIRST_LOOKBACK = 604800;
-    public const MAX_PRODUCTS_PER_RUN = 200;
+    public const FRONT_OFFICE_LIMIT = 20;
+    public const BACK_OFFICE_LIMIT = 200;
+    public const MAX_PENDING_PRODUCTS = 1000;
     public const DATE_FORMAT = 'Y-m-d H:i:s';
 
     /**
      * @var ConfigurationAdapter
      */
     private $configurationAdapter;
+
+    /**
+     * @var PromotionSyncStateRepository
+     */
+    private $stateRepository;
 
     /**
      * @var SpecificPriceRepository
@@ -61,10 +69,16 @@ class PromotionSyncHandler
     /**
      * @var array<int, bool>
      */
-    private $queuedProductIds = [];
+    private $collectedProductIds = [];
+
+    /**
+     * @var bool
+     */
+    private $collectedShopWideChange = false;
 
     /**
      * @param ConfigurationAdapter $configurationAdapter
+     * @param PromotionSyncStateRepository $stateRepository
      * @param SpecificPriceRepository $specificPriceRepository
      * @param EventBusAdapter $eventBusAdapter
      * @param int $shopId
@@ -72,12 +86,14 @@ class PromotionSyncHandler
      */
     public function __construct(
         ConfigurationAdapter $configurationAdapter,
+        PromotionSyncStateRepository $stateRepository,
         SpecificPriceRepository $specificPriceRepository,
         EventBusAdapter $eventBusAdapter,
         $shopId,
         $shopGroupId
     ) {
         $this->configurationAdapter = $configurationAdapter;
+        $this->stateRepository = $stateRepository;
         $this->specificPriceRepository = $specificPriceRepository;
         $this->eventBusAdapter = $eventBusAdapter;
         $this->shopId = (int) $shopId;
@@ -87,64 +103,47 @@ class PromotionSyncHandler
     /**
      * @param int|null $now
      *
+     * @return bool
+     */
+    public function isCheckDue($now = null)
+    {
+        try {
+            $now = $now === null ? time() : (int) $now;
+
+            return $this->isDue($this->decode($this->stateRepository->get()), $now) && $this->isSyncOn();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * @param int $limit
+     * @param int|null $now
+     *
      * @return int
      */
-    public function syncStartedAndEndedPromotions($now = null)
+    public function syncStartedAndEndedPromotions($limit = self::BACK_OFFICE_LIMIT, $now = null)
     {
         $now = $now === null ? time() : (int) $now;
 
         try {
-            $state = $this->readState();
-            $isBatchPending = $state['from'] !== '' && $state['to'] > $state['from'];
-            $interval = $isBatchPending ? self::PENDING_BATCH_INTERVAL : self::CHECK_INTERVAL;
-            if ($state['checked_at'] <= $now && $now - $state['checked_at'] < $interval) {
+            $rawState = $this->stateRepository->get();
+            $state = $this->decode($rawState);
+            if (!$this->isDue($state, $now) || !$this->isSyncOn()) {
                 return 0;
-            }
-
-            if (!$this->configurationAdapter->get(Config::PS_FACEBOOK_PRODUCT_SYNC_ON)) {
-                return 0;
-            }
-
-            if ($isBatchPending) {
-                $from = $state['from'];
-                $to = $state['to'];
-                $afterProductId = $state['after'];
-            } else {
-                $oldestFrom = date(self::DATE_FORMAT, $now - self::FIRST_LOOKBACK);
-                $from = $state['from'] > $oldestFrom ? $state['from'] : $oldestFrom;
-                $to = date(self::DATE_FORMAT, $now);
-                $afterProductId = 0;
             }
 
             $state['checked_at'] = $now;
-            $this->writeState($state);
+            $claimedState = (string) json_encode($state);
+            if (!$this->stateRepository->claim($rawState, $claimedState)) {
+                return 0;
+            }
 
             if (!$this->eventBusAdapter->isAvailable()) {
                 return 0;
             }
 
-            $productIds = $this->specificPriceRepository->getProductIdsWithPromotionChange(
-                $this->shopId,
-                $this->shopGroupId,
-                $from,
-                $to,
-                $afterProductId,
-                self::MAX_PRODUCTS_PER_RUN + 1
-            );
-
-            $hasMore = count($productIds) > self::MAX_PRODUCTS_PER_RUN;
-            $productIds = array_slice($productIds, 0, self::MAX_PRODUCTS_PER_RUN);
-
-            $queued = $this->queue($productIds);
-
-            $this->writeState([
-                'checked_at' => $now,
-                'from' => $hasMore ? $from : $to,
-                'to' => $hasMore ? $to : '',
-                'after' => $hasMore ? (int) end($productIds) : 0,
-            ]);
-
-            return $queued;
+            return $this->run($state, $claimedState, max(1, (int) $limit), $now);
         } catch (\Throwable $e) {
             return 0;
         }
@@ -153,57 +152,259 @@ class PromotionSyncHandler
     /**
      * @param object|mixed $specificPrice
      *
-     * @return int
+     * @return bool
      */
-    public function syncProductOfSpecificPrice($specificPrice)
+    public function collectSpecificPrice($specificPrice)
     {
         try {
-            if (!is_object($specificPrice) || empty($specificPrice->id_product) || !empty($specificPrice->id_cart)) {
-                return 0;
+            if (!is_object($specificPrice) || !empty($specificPrice->id_cart)) {
+                return false;
             }
 
             if (!empty($specificPrice->id_shop) && (int) $specificPrice->id_shop !== $this->shopId) {
+                return false;
+            }
+
+            if (!$this->isSyncOn()) {
+                return false;
+            }
+
+            if (empty($specificPrice->id_product)) {
+                $this->collectedShopWideChange = true;
+            } else {
+                $this->collectedProductIds[(int) $specificPrice->id_product] = true;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * @param int|null $now
+     *
+     * @return int
+     */
+    public function flushCollectedProducts($now = null)
+    {
+        $now = $now === null ? time() : (int) $now;
+
+        try {
+            $productIds = array_keys($this->collectedProductIds);
+            $shopWideChange = $this->collectedShopWideChange;
+            $this->collectedProductIds = [];
+            $this->collectedShopWideChange = false;
+
+            if ((empty($productIds) && !$shopWideChange) || !$this->isSyncOn() || !$this->eventBusAdapter->isAvailable()) {
                 return 0;
             }
 
-            if (!$this->configurationAdapter->get(Config::PS_FACEBOOK_PRODUCT_SYNC_ON)) {
-                return 0;
+            $queued = 0;
+            $leftover = [];
+            if (!$shopWideChange) {
+                $direct = array_slice($productIds, 0, self::BACK_OFFICE_LIMIT);
+                $queued = $this->eventBusAdapter->queueProducts($direct, $this->shopId);
+                $leftover = $queued > 0 ? array_slice($productIds, self::BACK_OFFICE_LIMIT) : $productIds;
             }
 
-            return $this->queue([(int) $specificPrice->id_product]);
+            if (!empty($leftover) || $shopWideChange) {
+                $this->persistLeftover($leftover, $shopWideChange, $now);
+            }
+
+            return $queued;
         } catch (\Throwable $e) {
             return 0;
         }
     }
 
     /**
-     * @param int[] $productIds
+     * @param array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]} $state
+     * @param string $claimedState
+     * @param int $limit
+     * @param int $now
      *
      * @return int
      */
-    private function queue(array $productIds)
+    private function run(array $state, $claimedState, $limit, $now)
     {
-        $toQueue = [];
-        foreach ($productIds as $productId) {
-            if (!isset($this->queuedProductIds[(int) $productId])) {
-                $toQueue[] = (int) $productId;
-                $this->queuedProductIds[(int) $productId] = true;
+        $queued = 0;
+        $failed = false;
+
+        $drained = array_slice($state['pending'], 0, $limit);
+        if (!empty($drained)) {
+            $queued = $this->eventBusAdapter->queueProducts($drained, $this->shopId);
+            if ($queued > 0) {
+                $state['pending'] = array_values(array_diff($state['pending'], $drained));
+            } else {
+                $failed = true;
+                $drained = [];
             }
         }
 
-        if (empty($toQueue)) {
-            return 0;
+        if (!$failed) {
+            $window = $this->getWindow($state, $now);
+            $budget = $limit - count($drained);
+            $productIds = [];
+            if ($budget > 0) {
+                $productIds = $window['all']
+                    ? $this->specificPriceRepository->getShopProductIds($this->shopId, $window['after'], $budget + 1)
+                    : $this->specificPriceRepository->getProductIdsWithPromotionChange(
+                        $this->shopId,
+                        $this->shopGroupId,
+                        $window['from'],
+                        $window['to'],
+                        $window['after'],
+                        $budget + 1
+                    );
+            }
+
+            $hasMore = $budget < 1 || count($productIds) > $budget;
+            $productIds = array_slice($productIds, 0, max(0, $budget));
+
+            if (!empty($productIds)) {
+                $queuedFromWindow = $this->eventBusAdapter->queueProducts($productIds, $this->shopId);
+                $failed = $queuedFromWindow < 1;
+                $queued += $queuedFromWindow;
+            }
+
+            if (!$failed) {
+                $state['from'] = $hasMore ? $window['from'] : $window['to'];
+                $state['to'] = $hasMore ? $window['to'] : '';
+                $state['after'] = $hasMore ? (empty($productIds) ? $window['after'] : (int) end($productIds)) : 0;
+                $state['all'] = $hasMore && $window['all'];
+            }
         }
 
-        return $this->eventBusAdapter->queueProducts($toQueue, $this->shopId);
+        $state['failed'] = $failed;
+        $this->saveAfterRun($claimedState, $state, $drained);
+
+        return $queued;
     }
 
     /**
-     * @return array{checked_at: int, from: string, to: string, after: int}
+     * @param array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]} $state
+     * @param int $now
+     *
+     * @return array{from: string, to: string, after: int, all: bool}
      */
-    private function readState()
+    private function getWindow(array $state, $now)
     {
-        $state = json_decode((string) $this->configurationAdapter->get(Config::PS_FACEBOOK_PROMOTION_SYNC_STATE), true);
+        if ($this->isBatchPending($state)) {
+            return ['from' => $state['from'], 'to' => $state['to'], 'after' => $state['after'], 'all' => $state['all']];
+        }
+
+        $oldestFrom = date(self::DATE_FORMAT, $now - self::FIRST_LOOKBACK);
+        $from = $state['from'] > $oldestFrom ? $state['from'] : $oldestFrom;
+        $to = date(self::DATE_FORMAT, $now);
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'after' => 0,
+            'all' => $this->specificPriceRepository->hasShopWidePromotionChange($this->shopId, $this->shopGroupId, $from, $to),
+        ];
+    }
+
+    /**
+     * @param string $claimedState
+     * @param array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]} $state
+     * @param int[] $drained
+     *
+     * @return void
+     */
+    private function saveAfterRun($claimedState, array $state, array $drained)
+    {
+        if ($this->stateRepository->claim($claimedState, (string) json_encode($state))) {
+            return;
+        }
+
+        $fresh = $this->decode($this->stateRepository->getFresh());
+        $state['pending'] = array_values(array_unique(array_merge($state['pending'], array_diff($fresh['pending'], $drained))));
+        if ($fresh['all'] && !$state['all']) {
+            $state['from'] = $fresh['from'];
+            $state['to'] = $fresh['to'];
+            $state['after'] = $fresh['after'];
+            $state['all'] = true;
+        }
+
+        $this->stateRepository->save((string) json_encode($state));
+    }
+
+    /**
+     * @param int[] $productIds
+     * @param bool $shopWideChange
+     * @param int $now
+     *
+     * @return void
+     */
+    private function persistLeftover(array $productIds, $shopWideChange, $now)
+    {
+        for ($attempt = 0; $attempt < 3; ++$attempt) {
+            $rawState = $this->stateRepository->getFresh();
+            $state = $this->decode($rawState);
+            $state['pending'] = array_values(array_unique(array_merge($state['pending'], array_map('intval', $productIds))));
+
+            if ($shopWideChange || count($state['pending']) > self::MAX_PENDING_PRODUCTS) {
+                $state['pending'] = [];
+                if (!$this->isBatchPending($state)) {
+                    $oldestFrom = date(self::DATE_FORMAT, $now - self::FIRST_LOOKBACK);
+                    $state['to'] = date(self::DATE_FORMAT, $now);
+                    $state['from'] = $state['from'] > $oldestFrom ? $state['from'] : $oldestFrom;
+                    if ($state['from'] >= $state['to']) {
+                        $state['from'] = date(self::DATE_FORMAT, $now - 1);
+                    }
+                }
+                $state['all'] = true;
+                $state['after'] = 0;
+            }
+
+            if ($this->stateRepository->claim($rawState, (string) json_encode($state))) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * @param array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]} $state
+     * @param int $now
+     *
+     * @return bool
+     */
+    private function isDue(array $state, $now)
+    {
+        $hasPendingWork = $this->isBatchPending($state) || !empty($state['pending']);
+        $interval = $hasPendingWork && !$state['failed'] ? self::PENDING_BATCH_INTERVAL : self::CHECK_INTERVAL;
+
+        return $state['checked_at'] > $now || $now - $state['checked_at'] >= $interval;
+    }
+
+    /**
+     * @param array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]} $state
+     *
+     * @return bool
+     */
+    private function isBatchPending(array $state)
+    {
+        return $state['from'] !== '' && $state['to'] > $state['from'];
+    }
+
+    /**
+     * @return bool
+     */
+    private function isSyncOn()
+    {
+        return (bool) $this->configurationAdapter->get(Config::PS_FACEBOOK_PRODUCT_SYNC_ON);
+    }
+
+    /**
+     * @param string|false $rawState
+     *
+     * @return array{checked_at: int, from: string, to: string, after: int, all: bool, failed: bool, pending: int[]}
+     */
+    private function decode($rawState)
+    {
+        $state = is_string($rawState) ? json_decode($rawState, true) : [];
         if (!is_array($state)) {
             $state = [];
         }
@@ -213,16 +414,9 @@ class PromotionSyncHandler
             'from' => isset($state['from']) ? (string) $state['from'] : '',
             'to' => isset($state['to']) ? (string) $state['to'] : '',
             'after' => isset($state['after']) ? (int) $state['after'] : 0,
+            'all' => !empty($state['all']),
+            'failed' => !empty($state['failed']),
+            'pending' => isset($state['pending']) && is_array($state['pending']) ? array_values(array_map('intval', $state['pending'])) : [],
         ];
-    }
-
-    /**
-     * @param array{checked_at: int, from: string, to: string, after: int} $state
-     *
-     * @return void
-     */
-    private function writeState(array $state)
-    {
-        $this->configurationAdapter->updateValue(Config::PS_FACEBOOK_PROMOTION_SYNC_STATE, json_encode($state));
     }
 }

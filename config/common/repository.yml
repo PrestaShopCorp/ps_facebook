@@ -13,6 +13,13 @@ services:
     class: PrestaShop\Module\PrestashopFacebook\Repository\ShopRepository
     public: true
 
+  PrestaShop\Module\PrestashopFacebook\Repository\PromotionSyncStateRepository:
+    class: PrestaShop\Module\PrestashopFacebook\Repository\PromotionSyncStateRepository
+    public: true
+    arguments:
+      - '@PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter'
+      - '@=service("ps_facebook.shop").id'
+
   PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository:
     class: PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository
     public: true

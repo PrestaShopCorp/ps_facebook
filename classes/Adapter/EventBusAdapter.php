@@ -52,20 +52,20 @@ class EventBusAdapter
         }
 
         $queued = 0;
-        $firstProduct = null;
         foreach (array_unique(array_map('intval', $productIds)) as $productId) {
             $product = $this->getProduct($productId, (int) $shopId);
-            if ($product === null || !$this->callProductHook($module, $product)) {
+            if ($product === null) {
                 continue;
             }
-            if ($firstProduct === null) {
-                $firstProduct = $product;
+
+            $isFirstCallPending = $this->isFirstCallPending($module);
+            if (!$this->callProductHook($module, $product)) {
+                continue;
+            }
+            if ($isFirstCallPending && !$this->isFirstCallPending($module)) {
+                $this->callProductHook($module, $product);
             }
             ++$queued;
-        }
-
-        if ($firstProduct !== null && property_exists($module, self::FIRST_CALL_FLAG)) {
-            $this->callProductHook($module, $firstProduct);
         }
 
         return $queued;
@@ -113,6 +113,27 @@ class EventBusAdapter
         $module = $this->getEventBusModule();
 
         return is_object($module) && is_callable([$module, self::PRODUCT_HOOK_METHOD]) ? $module : null;
+    }
+
+    /**
+     * @param object $module
+     *
+     * @return bool
+     */
+    private function isFirstCallPending($module)
+    {
+        if (!property_exists($module, self::FIRST_CALL_FLAG)) {
+            return false;
+        }
+
+        try {
+            $property = new \ReflectionProperty($module, self::FIRST_CALL_FLAG);
+            $property->setAccessible(true);
+
+            return $property->isStatic() && $property->getValue() === false;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**

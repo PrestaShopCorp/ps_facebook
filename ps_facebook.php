@@ -39,6 +39,11 @@ class Ps_facebook extends Module
      */
     private $serviceContainer;
 
+    /**
+     * @var bool
+     */
+    private $promotionFlushScheduled = false;
+
     const MODULE_ADMIN_CONTROLLERS = [
         'AdminAjaxPsfacebook',
         'AdminPsfacebookModule',
@@ -287,7 +292,7 @@ class Ps_facebook extends Module
         }
 
         if (!Shop::isFeatureActive() || Shop::getContext() === Shop::CONTEXT_SHOP) {
-            $this->syncStartedAndEndedPromotions();
+            $this->schedulePromotionSync(PromotionSyncHandler::BACK_OFFICE_LIMIT);
         }
     }
 
@@ -314,7 +319,7 @@ class Ps_facebook extends Module
         // Call this class in this so the error handler is instanciated early after call to the constructor
         $this->getService(ErrorHandler::class);
 
-        $this->syncStartedAndEndedPromotions();
+        $this->schedulePromotionSync(PromotionSyncHandler::FRONT_OFFICE_LIMIT);
 
         /** @var EventDispatcher $eventDispatcher */
         $eventDispatcher = $this->getService(EventDispatcher::class);
@@ -429,14 +434,27 @@ class Ps_facebook extends Module
         $this->syncProductOfSpecificPrice($params);
     }
 
-    private function syncStartedAndEndedPromotions()
+    private function schedulePromotionSync($limit)
     {
         try {
             /** @var PromotionSyncHandler $promotionSyncHandler */
             $promotionSyncHandler = $this->getService(PromotionSyncHandler::class);
-            $promotionSyncHandler->syncStartedAndEndedPromotions();
+            if (!$promotionSyncHandler->isCheckDue()) {
+                return;
+            }
         } catch (Throwable $e) {
+            return;
         }
+
+        register_shutdown_function(function () use ($promotionSyncHandler, $limit) {
+            try {
+                if (function_exists('fastcgi_finish_request')) {
+                    fastcgi_finish_request();
+                }
+                $promotionSyncHandler->syncStartedAndEndedPromotions($limit);
+            } catch (Throwable $e) {
+            }
+        });
     }
 
     private function syncProductOfSpecificPrice(array $params)
@@ -448,9 +466,20 @@ class Ps_facebook extends Module
         try {
             /** @var PromotionSyncHandler $promotionSyncHandler */
             $promotionSyncHandler = $this->getService(PromotionSyncHandler::class);
-            $promotionSyncHandler->syncProductOfSpecificPrice($params['object']);
+            if (!$promotionSyncHandler->collectSpecificPrice($params['object']) || $this->promotionFlushScheduled) {
+                return;
+            }
         } catch (Throwable $e) {
+            return;
         }
+
+        $this->promotionFlushScheduled = true;
+        register_shutdown_function(function () use ($promotionSyncHandler) {
+            try {
+                $promotionSyncHandler->flushCollectedProducts();
+            } catch (Throwable $e) {
+            }
+        });
     }
 
     /**

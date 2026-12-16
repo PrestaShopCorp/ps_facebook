@@ -53,13 +53,37 @@ class EventBusAdapterTest extends TestCase
         self::assertSame([9], $module->received);
     }
 
-    public function testModuleThatDropsItsFirstCallGetsTheFirstProductAgain()
+    public function testModuleThatDropsItsFirstCallGetsThatProductAgain()
     {
+        FakeEventBusModuleDroppingFirstCall::reset(false);
         $module = new FakeEventBusModuleDroppingFirstCall();
         $adapter = new TestableEventBusAdapter($module);
 
         self::assertSame(2, $adapter->queueProducts([7, 9], 2));
-        self::assertSame([9, 7], $module->received);
+        self::assertSame([7, 9], $module->received);
+        self::assertSame(3, $module->calls);
+    }
+
+    public function testNoRepeatWhenTheFirstCallWasAlreadyReceived()
+    {
+        FakeEventBusModuleDroppingFirstCall::reset(true);
+        $module = new FakeEventBusModuleDroppingFirstCall();
+        $adapter = new TestableEventBusAdapter($module);
+
+        self::assertSame(2, $adapter->queueProducts([7, 9], 2));
+        self::assertSame([7, 9], $module->received);
+        self::assertSame(2, $module->calls);
+    }
+
+    public function testNoRepeatWhenTheModuleDoesNotUseTheFlagOnThisPage()
+    {
+        FakeEventBusModuleDroppingFirstCall::reset(false);
+        $module = new FakeEventBusModuleDroppingFirstCall(false);
+        $adapter = new TestableEventBusAdapter($module);
+
+        self::assertSame(2, $adapter->queueProducts([7, 9], 2));
+        self::assertSame([7, 9], $module->received);
+        self::assertSame(2, $module->calls);
     }
 }
 
@@ -119,11 +143,26 @@ class FakeEventBusModuleDroppingFirstCall
 {
     public $received = [];
 
+    public $calls = 0;
+
+    private $usesFlag;
+
     private static $firstCallReceived = false;
+
+    public function __construct($usesFlag = true)
+    {
+        $this->usesFlag = $usesFlag;
+    }
+
+    public static function reset($firstCallReceived)
+    {
+        self::$firstCallReceived = $firstCallReceived;
+    }
 
     public function hookActionObjectProductUpdateAfter($parameters)
     {
-        if (!self::$firstCallReceived) {
+        ++$this->calls;
+        if ($this->usesFlag && !self::$firstCallReceived) {
             self::$firstCallReceived = true;
 
             return;
