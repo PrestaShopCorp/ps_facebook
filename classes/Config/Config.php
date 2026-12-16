@@ -46,6 +46,9 @@ class Config
         'displayBackOfficeHeader',
         'actionFrontControllerSetMedia',
         'actionFacebookCallPixel',
+        'actionObjectSpecificPriceAddAfter',
+        'actionObjectSpecificPriceUpdateAfter',
+        'actionObjectSpecificPriceDeleteAfter',
     ];
 
     public const PS_PIXEL_ID = 'PS_FACEBOOK_PIXEL_ID';
@@ -62,6 +65,7 @@ class Config
     public const PS_FACEBOOK_CAPI_TEST_EVENT_CODE = 'PS_FACEBOOK_CAPI_TEST_EVENT_CODE';
     public const PS_FACEBOOK_PRODUCT_SYNC_FIRST_START = 'PS_FACEBOOK_PRODUCT_SYNC_FIRST_START';
     public const PS_FACEBOOK_PRODUCT_SYNC_ON = 'PS_FACEBOOK_PRODUCT_SYNC_ON';
+    public const PS_FACEBOOK_PROMOTION_SYNC_STATE = 'PS_FACEBOOK_PROMOTION_SYNC_STATE';
 
     public const AVAILABLE_FBE_FEATURES = ['page_cta', 'page_shop'/*, 'ig_shopping'*/];
     public const CONFIGURABLE_FBE_FEATURES = [];

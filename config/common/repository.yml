@@ -13,6 +13,10 @@ services:
     class: PrestaShop\Module\PrestashopFacebook\Repository\ShopRepository
     public: true
 
+  PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository:
+    class: PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository
+    public: true
+
   PrestaShop\Module\PrestashopFacebook\Repository\TabRepository:
     class: PrestaShop\Module\PrestashopFacebook\Repository\TabRepository
     public: true

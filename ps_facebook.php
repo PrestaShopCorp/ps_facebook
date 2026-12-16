@@ -27,6 +27,7 @@ use PrestaShop\Module\PrestashopFacebook\Database\Uninstaller;
 use PrestaShop\Module\PrestashopFacebook\Dispatcher\EventDispatcher;
 use PrestaShop\Module\PrestashopFacebook\Handler\ErrorHandler\ErrorHandler;
 use PrestaShop\Module\PrestashopFacebook\Handler\MessengerHandler;
+use PrestaShop\Module\PrestashopFacebook\Handler\PromotionSyncHandler;
 use PrestaShop\Module\PrestashopFacebook\Repository\TabRepository;
 use PrestaShop\Module\Ps_facebook\Tracker\Segment;
 use PrestaShop\ModuleLibServiceContainer\DependencyInjection\ServiceContainer;
@@ -284,6 +285,10 @@ class Ps_facebook extends Module
         if (version_compare(_PS_VERSION_, '9.0.0', '<')) {
             $this->context->controller->addCSS($this->getPathUri() . 'views/css/admin/menu.css');
         }
+
+        if (!Shop::isFeatureActive() || Shop::getContext() === Shop::CONTEXT_SHOP) {
+            $this->syncStartedAndEndedPromotions();
+        }
     }
 
     public function hookActionFrontControllerSetMedia()
@@ -308,6 +313,8 @@ class Ps_facebook extends Module
         $content = '';
         // Call this class in this so the error handler is instanciated early after call to the constructor
         $this->getService(ErrorHandler::class);
+
+        $this->syncStartedAndEndedPromotions();
 
         /** @var EventDispatcher $eventDispatcher */
         $eventDispatcher = $this->getService(EventDispatcher::class);
@@ -405,6 +412,45 @@ class Ps_facebook extends Module
         $eventDispatcher = $this->getService(EventDispatcher::class);
 
         return $eventDispatcher->dispatch(__FUNCTION__, $params);
+    }
+
+    public function hookActionObjectSpecificPriceAddAfter(array $params)
+    {
+        $this->syncProductOfSpecificPrice($params);
+    }
+
+    public function hookActionObjectSpecificPriceUpdateAfter(array $params)
+    {
+        $this->syncProductOfSpecificPrice($params);
+    }
+
+    public function hookActionObjectSpecificPriceDeleteAfter(array $params)
+    {
+        $this->syncProductOfSpecificPrice($params);
+    }
+
+    private function syncStartedAndEndedPromotions()
+    {
+        try {
+            /** @var PromotionSyncHandler $promotionSyncHandler */
+            $promotionSyncHandler = $this->getService(PromotionSyncHandler::class);
+            $promotionSyncHandler->syncStartedAndEndedPromotions();
+        } catch (Throwable $e) {
+        }
+    }
+
+    private function syncProductOfSpecificPrice(array $params)
+    {
+        if (empty($params['object'])) {
+            return;
+        }
+
+        try {
+            /** @var PromotionSyncHandler $promotionSyncHandler */
+            $promotionSyncHandler = $this->getService(PromotionSyncHandler::class);
+            $promotionSyncHandler->syncProductOfSpecificPrice($params['object']);
+        } catch (Throwable $e) {
+        }
     }
 
     /**

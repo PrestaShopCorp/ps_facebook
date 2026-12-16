@@ -5,6 +5,10 @@ services:
     arguments:
       - '@=service("ps_facebook.shop").id'
 
+  PrestaShop\Module\PrestashopFacebook\Adapter\EventBusAdapter:
+    class: PrestaShop\Module\PrestashopFacebook\Adapter\EventBusAdapter
+    public: true
+
   PrestaShop\Module\PrestashopFacebook\Adapter\ToolsAdapter:
     class: PrestaShop\Module\PrestashopFacebook\Adapter\ToolsAdapter
     public: true
