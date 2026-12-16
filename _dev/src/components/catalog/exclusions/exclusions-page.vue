@@ -20,7 +20,6 @@
       </div>
       <p class="exclusions__block">
         Choose what must not be sent to Facebook and Instagram.
-        Excluded products stay on sale in your shop.
       </p>
 
       <section class="exclusions__block">
