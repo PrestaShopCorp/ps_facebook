@@ -434,6 +434,7 @@
     "noProducts": "No products found.",
     "excludeProduct": "Exclude {name}",
     "saveError": "Exclusions could not be saved. Try again.",
+    "tooManyError": "Too many products to save one by one. Exclude whole categories instead.",
     "cancel": "Cancel",
     "saved": "Saved.",
     "excludedCount": "{count} of {all} products excluded",

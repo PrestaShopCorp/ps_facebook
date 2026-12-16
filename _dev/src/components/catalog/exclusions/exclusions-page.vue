@@ -84,7 +84,9 @@
               class="exclusions-tree__toggle"
             />
             <b-form-checkbox
+              :key="`category-${category.id}-${controlsKey}`"
               :checked="covered.has(category.id)"
+              :disabled="saving"
               :indeterminate="isPartial(category.id)"
               @change="toggleCategory(category.id, $event)"
             >
@@ -115,9 +117,10 @@
             <b-tr>
               <b-th class="exclusions__check-column">
                 <b-form-checkbox
+                  :key="`all-${controlsKey}`"
                   :checked="allShown"
                   :indeterminate="!allShown && shown.some(isExcluded)"
-                  :disabled="!shown.length"
+                  :disabled="!shown.length || saving"
                   @change="toggleShown"
                 >
                   {{ $t('catalogExclusions.excludeAll') }}
@@ -199,7 +202,9 @@
             >
               <b-td class="align-middle">
                 <b-form-checkbox
+                  :key="`product-${product.id}-${controlsKey}`"
                   :checked="isExcluded(product)"
+                  :disabled="saving"
                   :aria-label="$t('catalogExclusions.excludeProduct', {name: product.name})"
                   @change="toggleProducts([product.id], $event)"
                 />
@@ -235,13 +240,13 @@
       class="exclusions__footer"
     >
       <b-alert
-        :show="saveError"
+        :show="!!saveError"
         variant="danger"
         dismissible
         class="mb-3"
-        @dismissed="saveError = false"
+        @dismissed="saveError = ''"
       >
-        {{ $t('catalogExclusions.saveError') }}
+        {{ saveError && $t(saveError) }}
       </b-alert>
       <div class="d-flex align-items-center justify-content-between">
         <b-button
@@ -287,6 +292,8 @@ import {
   CategoryIndex, countExcluded, coveredCategories, ExclusionProduct, Exclusions, indexCategories,
   partialCategories, productCount, setCategory, setProducts, ShopCategory,
 } from './selection';
+
+const maxExclusions = 20000;
 
 type TreeLine = ShopCategory & {depth: number; count: number; hasChildren: boolean};
 
@@ -346,7 +353,8 @@ export default defineComponent({
       queue: Promise.resolve() as Promise<void>,
       actionError: false,
       saving: false,
-      saveError: false,
+      saveError: '',
+      controlsKey: 0,
       justSaved: false,
       saved: {categoryIds: [], productIds: []} as Exclusions,
       draft: {categoryIds: [], productIds: []} as Exclusions,
@@ -525,16 +533,25 @@ export default defineComponent({
       return ids;
     },
     change(update: (state: Exclusions) => Promise<Exclusions>): Promise<void> {
+      if (this.saving) {
+        this.controlsKey += 1;
+        return this.queue;
+      }
       this.justSaved = false;
       this.pending += 1;
       this.queue = this.queue.then(async () => {
+        const before = this.draft;
+
         try {
-          this.draft = await update(this.draft);
+          this.draft = await update(before);
           this.actionError = false;
         } catch (error) {
           console.error(error);
           this.actionError = true;
         } finally {
+          if (this.draft === before) {
+            this.controlsKey += 1;
+          }
           this.pending -= 1;
         }
       });
@@ -588,9 +605,13 @@ export default defineComponent({
       this.draft = copy(this.saved);
     },
     async save(): Promise<void> {
-      this.saving = true;
-      this.saveError = false;
       this.justSaved = false;
+      if (Math.max(this.draft.categoryIds.length, this.draft.productIds.length) > maxExclusions) {
+        this.saveError = 'catalogExclusions.tooManyError';
+        return;
+      }
+      this.saving = true;
+      this.saveError = '';
       try {
         await this.queue;
         const response = await fetchShop('SaveProductExclusions', copy(this.draft));
@@ -607,7 +628,7 @@ export default defineComponent({
         this.loadProducts();
       } catch (error) {
         console.error(error);
-        this.saveError = true;
+        this.saveError = 'catalogExclusions.saveError';
       } finally {
         this.saving = false;
       }
