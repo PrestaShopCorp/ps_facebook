@@ -59,3 +59,14 @@ services:
       - '@PrestaShop\Module\PrestashopFacebook\Provider\PrevalidationScanCacheProvider'
       - '@PrestaShop\Module\PrestashopFacebook\Repository\ProductRepository'
       - '@=service("ps_facebook.shop").id'
+
+  PrestaShop\Module\PrestashopFacebook\Handler\PromotionSyncHandler:
+    class: PrestaShop\Module\PrestashopFacebook\Handler\PromotionSyncHandler
+    public: true
+    arguments:
+      - '@PrestaShop\Module\PrestashopFacebook\Adapter\ConfigurationAdapter'
+      - '@PrestaShop\Module\PrestashopFacebook\Repository\PromotionSyncStateRepository'
+      - '@PrestaShop\Module\PrestashopFacebook\Repository\SpecificPriceRepository'
+      - '@PrestaShop\Module\PrestashopFacebook\Adapter\EventBusAdapter'
+      - '@=service("ps_facebook.shop").id'
+      - '@=service("ps_facebook.shop").id_shop_group'
