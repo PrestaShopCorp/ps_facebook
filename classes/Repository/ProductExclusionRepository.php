@@ -144,28 +144,36 @@ class ProductExclusionRepository
      * @param int $langId
      * @param array $filters
      * @param int|null $categoryId
+     * @param int[]|null $productIds
      *
-     * @return int[]
+     * @return array<int, int>
      *
      * @throws \PrestaShopDatabaseException
      */
-    public function getProductIds($shopId, $langId, array $filters, $categoryId = null)
+    public function getProductMainCategories($shopId, $langId, array $filters, $categoryId = null, $productIds = null)
     {
         if ($categoryId !== null) {
             $sql = $this->getProductQuery($shopId, $langId, []);
             $sql->where('ps.id_category_default = ' . (int) $categoryId);
+        } elseif ($productIds !== null) {
+            $productIds = $this->toIntList($productIds);
+            if (!$productIds) {
+                return [];
+            }
+            $sql = $this->getProductQuery($shopId, $langId, []);
+            $sql->where('p.id_product IN (' . implode(',', $productIds) . ')');
         } else {
             $sql = $this->getProductQuery($shopId, $langId, $filters);
         }
-        $sql->select('p.id_product');
+        $sql->select('p.id_product, ps.id_category_default');
         $sql->orderBy('p.id_product ASC');
 
-        $rows = Db::getInstance()->executeS($sql);
-        if (!$rows) {
-            return [];
+        $categories = [];
+        foreach (Db::getInstance()->executeS($sql) ?: [] as $row) {
+            $categories[(int) $row['id_product']] = (int) $row['id_category_default'];
         }
 
-        return array_map('intval', array_column($rows, 'id_product'));
+        return $categories;
     }
 
     /**

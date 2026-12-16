@@ -652,19 +652,23 @@ class AdminAjaxPsfacebookController extends ModuleAdminController
 
         $filters = isset($inputs['filters']) && is_array($inputs['filters']) ? $inputs['filters'] : [];
         $categoryId = isset($inputs['categoryId']) ? (int) $inputs['categoryId'] : null;
+        $productIds = isset($inputs['productIds']) ? ProductExclusionProvider::normalizeIds($inputs['productIds']) : null;
 
         /** @var ProductExclusionRepository $productExclusionRepository */
         $productExclusionRepository = $this->module->getService(ProductExclusionRepository::class);
+        $categories = $productExclusionRepository->getProductMainCategories(
+            (int) $this->context->shop->id,
+            (int) $this->context->language->id,
+            $filters,
+            $categoryId,
+            $productIds
+        );
 
         $this->render(
             json_encode(
                 [
-                    'ids' => $productExclusionRepository->getProductIds(
-                        (int) $this->context->shop->id,
-                        (int) $this->context->language->id,
-                        $filters,
-                        $categoryId
-                    ),
+                    'ids' => array_keys($categories),
+                    'categories' => (object) $categories,
                 ]
             ),
             200
