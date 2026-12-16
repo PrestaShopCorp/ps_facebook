@@ -185,7 +185,7 @@
     <modal-catalog-notice
       v-if="showCatalogNotice"
       :shop-names="catalogNoticeShopNames"
-      @continue="openSetupPopup"
+      @continue="openSetupPopup(prepareCatalogForSetup())"
       @hidden="showCatalogNotice = false"
     />
 
@@ -223,8 +223,11 @@ import GettersTypesOnboarding from '@/store/modules/onboarding/getters-types';
 import GettersTypesCatalog from '@/store/modules/catalog/getters-types';
 import GettersTypesApp from '@/store/modules/app/getters-types';
 import {RequestState} from '@/store/types';
+import {fetchShop} from '@/lib/api/shopClient';
 
-const generateOpenPopup: () => () => Window|null = window.psFacebookGenerateOpenPopup || (
+type OpenPopup = (catalogId?: Promise<string|null>|null) => Window|null;
+
+const generateOpenPopup: () => OpenPopup = window.psFacebookGenerateOpenPopup || (
   (component, popupUrl: string) => {
     const canGeneratePopup = (
       component.contextPsAccounts.currentShop
@@ -388,7 +391,7 @@ export default defineComponent({
       return (this.GET_BILLING_SUBSCRIPTION_ACTIVE
         && !!this.contextPsFacebook?.facebookBusinessManager?.id);
     },
-    openPopup(): () => Window|null {
+    openPopup(): OpenPopup {
       if (!this.externalBusinessId) {
         return () => null;
       }
@@ -445,6 +448,7 @@ export default defineComponent({
       showCatalogConflictModal: false as boolean,
       previousConflictShopNames: [] as string[],
       pixelSharedShopNames: [...this.shopsSharingPixel] as string[],
+      setupCatalogId: null as Promise<string|null>|null,
     };
   },
   created() {
@@ -509,6 +513,16 @@ export default defineComponent({
       }
       this.openSetupPopup();
     },
+    async prepareCatalogForSetup(): Promise<string|null> {
+      try {
+        const result = await fetchShop('prepareCatalogForSetup');
+
+        return result?.catalogId || null;
+      } catch (error) {
+        console.error(error);
+        return null;
+      }
+    },
     getOpenedPopup(): Window|null {
       const popup = this.popupHolder.window;
 
@@ -517,9 +531,10 @@ export default defineComponent({
     setPopup(popup: Window|null) {
       this.popupHolder.window = popup;
     },
-    openSetupPopup() {
+    openSetupPopup(catalogId: Promise<string|null>|null = null) {
       this.popupReceptionDuplicate = false;
-      this.setPopup(this.openPopup());
+      this.setupCatalogId = catalogId;
+      this.setPopup(this.openPopup(catalogId));
       this.showPopupGlass = true;
     },
     onEditClick() {
@@ -761,7 +776,7 @@ export default defineComponent({
       if (popup) {
         popup.focus();
       } else {
-        this.setPopup(this.openPopup());
+        this.setPopup(this.openPopup(this.setupCatalogId));
       }
       if (this.$segment) {
         this.$segment.track('[FBK] Click on black screen', {

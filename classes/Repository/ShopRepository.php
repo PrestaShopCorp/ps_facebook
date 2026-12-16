@@ -50,6 +50,41 @@ class ShopRepository
         return is_array($result) ? $result : [];
     }
 
+    /**
+     * @param int $currentShopId
+     *
+     * @return array
+     */
+    public function getOtherShopsFacebookCredentials($currentShopId)
+    {
+        $configurationKeys = [
+            'catalog_id' => Config::PS_FACEBOOK_CATALOG_ID,
+            'user_access_token' => Config::PS_FACEBOOK_USER_ACCESS_TOKEN,
+            'user_access_token_expiration_date' => Config::PS_FACEBOOK_USER_ACCESS_TOKEN_EXPIRATION_DATE,
+            'business_manager_id' => Config::PS_FACEBOOK_BUSINESS_MANAGER_ID,
+        ];
+
+        $sql = new DbQuery();
+        $select = ['s.`id_shop`', 's.`name`'];
+
+        $sql->from('shop', 's');
+
+        foreach ($configurationKeys as $column => $configurationKey) {
+            $alias = 'c_' . $column;
+            $select[] = $alias . '.`value` as ' . $column;
+            $sql->leftJoin('configuration', $alias, $alias . '.id_shop = s.id_shop AND ' . $alias . '.name = "' . pSQL($configurationKey) . '"');
+        }
+
+        $sql->select(implode(', ', $select));
+        $sql->where('s.id_shop != ' . (int) $currentShopId);
+        $sql->where('s.deleted = 0');
+        $sql->orderBy('s.id_shop ASC');
+
+        $result = Db::getInstance()->executeS($sql);
+
+        return is_array($result) ? $result : [];
+    }
+
     public function getDefaultCategoryShop()
     {
         $sql = new DbQuery();
